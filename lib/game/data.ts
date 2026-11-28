@@ -508,6 +508,9 @@ export function applyKids(){
    - Parte 2 «Armá el código»: arman el código con lo de las partes 1 y 1.5 eligiendo cada línea con un select (pick:"only":
      no se escribe, así no se equivocan con la sangría ni la ortografía): completar, el main, repetir(n):, pintar() y bailar().
      Desde la parte 4, los niveles de código se pueden escribir o armar con los selects (botón «Escribir / Elegir»).
+   - Parte 2.5 «Escribí el código»: lo del mundo 1 escrito desde cero (pick:"write": sin selects), con colores y 2 niveles de un
+     repetir adentro de otro (req "for2"); desafío xpw.
+   - Parte 2.7 «Código experto» (extra): patrones difíciles (el patrón no empieza al principio, espiral, serpiente), escritos.
    - Parte 3 «Funciones»: los niveles de Funciones del juego de 9 a 12 con bloques (con el espejo: def) y una función que llama a otra.
    - Parte 4 «Escribí funciones»: completar, el main con funciones hechas, crear funciones, colores y funciones que llaman funciones.
    - Parte 5 «Variables y parámetros»: variables (y que cambian) y def avanzar(n).
@@ -521,11 +524,15 @@ export function applyKids(){
    tools de código: f def, r repetir, v variables, w while, i if, p pintar, b bailar (arman la lista de comandos de la izquierda).
    Los ids (pa…, pr…, pc…, pf…, py…, xp…) no se renombran aunque cambie la parte: las estrellas se guardan por id */
 const MAIN0="def main():\n    ...\n\nmain()\n";
+/* pm(...líneas): el programa con esas líneas adentro de main() (cada línea ya trae su sangría de más si va adentro de un repetir) */
+const pm=(...L)=>"def main():\n"+L.map(l=>"    "+l+"\n").join("")+"\nmain()\n";
 export const PY_PARTS=[
  {id:1,title:"Secuencia",sub:"mover, pintar y bailar: mirá cómo queda el código",c:"#3776AB",l:"#DCE9F7",after:[],py:true},
  {id:1.5,title:"Repetir",sub:"el bloque repetir se escribe repetir(n):",c:"#FF9A2E",l:"#FFE2C2",after:[1],py:true},
  {id:1.7,title:"Repetir avanzado",sub:"más difícil: colores, baterías y un repetir adentro de otro",c:"#F97316",l:"#FFE4CC",after:[1.5],extra:true,py:true},
  {id:2,title:"Armá el código",sub:"secuencia, repetir, pintar y bailar: ahora armás el código vos",c:"#A35BD6",l:"#F0E1FF",after:[1.5],py:true,pick:"only"},
+ {id:2.5,title:"Escribí el código",sub:"repetir, colores y un repetir adentro de otro: todo escrito por vos",c:"#0F766E",l:"#CCF2EC",after:[2],py:true,pick:"write"},
+ {id:2.7,title:"Código experto",sub:"muy difícil: encontrá el patrón y escribilo con pocas líneas",c:"#B91C1C",l:"#FFD9D9",after:[2.5],extra:true,py:true,pick:"write"},
  {id:3,title:"Funciones",sub:"crear y llamar funciones (def) con bloques",c:"#5B6CF0",l:"#E3E6FF",after:[],py:true},
  {id:4,title:"Escribí funciones",sub:"tus funciones escritas en Python",c:"#C026D3",l:"#FAE1FD",after:[3],py:true},
  {id:5,title:"Variables y parámetros",sub:"guardar números y pasárselos a las funciones",c:"#C99400",l:"#FFF4C7",after:[4],py:true},
@@ -540,6 +547,11 @@ export const PY_GROUPS=[
  {id:"PS",part:2,tools:"",title:"Armá los pasos",sub:"una orden por línea",need:0,c:"#3776AB",l:"#DCE9F7"},
  {id:"PT",part:2,tools:"r",title:"El repetir en Python",sub:"repetir(6): y lo de adentro con sangría",need:2,c:"#FF9A2E",l:"#FFE2C2"},
  {id:"PU",part:2,tools:"rpb",strict:true,title:"Colores en el código",sub:"pintar() y bailar() desde el código",need:6,c:"#A35BD6",l:"#F0E1FF"},
+ {id:"QA",part:2.5,tools:"r",title:"Escribí el repetir",sub:"desde cero, sin elegir de una lista",need:0,c:"#0F766E",l:"#CCF2EC"},
+ {id:"QB",part:2.5,tools:"rpb",strict:true,title:"Colores en el repetir",sub:"pintar() y bailar() adentro del repetir",need:4,c:"#A35BD6",l:"#F0E1FF"},
+ {id:"QC",part:2.5,tools:"rpb",strict:true,title:"Repetir adentro de repetir",sub:"un repetir con más sangría adentro de otro",need:8,c:"#DC2626",l:"#FFD9D9"},
+ {id:"QX",part:2.7,tools:"rpb",strict:true,title:"Encontrá el patrón",sub:"¿qué es lo que se repite?",need:0,c:"#B91C1C",l:"#FFD9D9"},
+ {id:"QY",part:2.7,tools:"rpb",strict:true,title:"Experto",sub:"mapas largos con todo",need:4,c:"#7C2D12",l:"#FFE4CC"},
  {id:"PI",part:3,blocks:true,cls:3,tools:"rf",title:"Primeras funciones",sub:"un grupo de pasos con nombre",need:0,c:"#5B6CF0",l:"#E3E6FF"},
  {id:"PK",part:3,blocks:true,cls:3,tools:"rpbf",strict:true,title:"Funciones y colores",sub:"pintar y bailar con funciones",need:6,c:"#8B6CF0",l:"#E6DFFF"},
  {id:"PL",part:3,blocks:true,cls:3,tools:"rpbf",strict:true,title:"Armá tu función",sub:"armala desde cero",need:12,c:"#3E6FA8",l:"#D7E6F8"},
@@ -597,6 +609,44 @@ export const PY_MISSIONS=[
  {id:"pc6",grp:"PU",title:"Escalera bailarina",goal:8,req:["for"],rows:["####E","###V.","##V.#","#V.##","R.###"],pre:MAIN0,
   sol:"def main():\n    repetir(3):\n        derecha()\n        arriba()\n        bailar()\n    derecha()\n    arriba()\n\nmain()\n",
   tip:["Repetí el escalón","Moverte y bailar adentro del repetir"]},
+ /* Parte 2.5 «Escribí el código» (pick:"write": se escribe, sin el modo «Elegir») con lo del mundo 1. Solo 2 con un repetir adentro de otro (pw7, pw8) */
+ {id:"pw1",grp:"QA",title:"Escribí desde cero",goal:8,req:["for"],rows:["R.....#","#####.#","#####.#","E.....#"],pre:MAIN0,
+  sol:pm("repetir(5):","    derecha()","repetir(3):","    abajo()","repetir(5):","    izquierda()"),
+  tip:["Ahora escribís todo vos","Tocá un comando de la izquierda o escribilo · Lo que se repite va abajo, con 4 espacios de sangría"]},
+ {id:"pw2",grp:"QA",title:"Escalera larga",goal:5,req:["for"],rows:["R.####","#..###","##..##","###..#","####..","#####E"],pre:MAIN0,
+  sol:pm("repetir(5):","    derecha()","    abajo()")},
+ {id:"pw3",grp:"QA",title:"Escalones de dos",goal:8,req:["for"],rows:["######.E","######.#","####...#","####.###","##...###","##.#####","R..#####"],pre:MAIN0,
+  sol:pm("repetir(3):","    derecha()","    derecha()","    arriba()","    arriba()","derecha()")},
+ {id:"pw4",grp:"QB",title:"Pasillo que alterna",goal:8,req:["for"],rows:["##########","RXVXVXVXVE","##########"],pre:MAIN0,
+  sol:pm("repetir(4):","    derecha()","    pintar()","    derecha()","    bailar()","derecha()"),
+  tip:["Rojas: pintar() · Verdes: bailar()","Buscá qué se repite y escribilo una sola vez"]},
+ {id:"pw5",grp:"QB",title:"Escalera de colores",goal:8,req:["for"],rows:["###VE","##VX#","#VX##","RX###"],pre:MAIN0,
+  sol:pm("repetir(3):","    derecha()","    pintar()","    arriba()","    bailar()","derecha()")},
+ {id:"pw6",grp:"QB",title:"Ida y vuelta",goal:12,req:["for"],rows:["RXXXX.","#####.","EVVVV."],pre:MAIN0,
+  sol:pm("repetir(4):","    derecha()","    pintar()","derecha()","abajo()","abajo()","repetir(4):","    izquierda()","    bailar()","izquierda()")},
+ {id:"pw7",grp:"QC",title:"Escalones largos",goal:7,req:["for2"],rows:["R...######","###.######","###....###","######.###","######....","#########.","#########E"],pre:MAIN0,
+  sol:pm("repetir(3):","    repetir(3):","        derecha()","    repetir(2):","        abajo()"),
+  tip:["Un repetir adentro de otro","El de adentro lleva más sangría: es parte de lo que repite el de afuera"]},
+ {id:"pw8",grp:"QC",title:"Filas rojas",goal:7,req:["for2"],rows:["RXXX######","###.XXX###","######.XXX","#########E"],pre:MAIN0,
+  sol:pm("repetir(3):","    repetir(3):","        derecha()","        pintar()","    abajo()")},
+ /* Parte 2.7 «Código experto» (extra, sin desafío): patrones difíciles de ver y mapas largos. Uno solo con un repetir adentro de otro (pe7) */
+ {id:"pe1",grp:"QX",title:"El patrón no empieza al principio",goal:8,req:["for"],rows:["######E","####.X.","##.X.##",".X.####","R######"],pre:MAIN0,
+  sol:pm("arriba()","repetir(3):","    derecha()","    pintar()","    derecha()","    arriba()"),
+  tip:["¿Qué es lo que se repite?","A veces hay que dar un paso antes de que empiece lo que se repite"]},
+ {id:"pe2",grp:"QX",title:"Saltando cajas",goal:10,req:["for"],rows:["#.X.#.X.#.X.#","R.#...#...#.E"],pre:MAIN0,
+  sol:pm("repetir(3):","    derecha()","    arriba()","    derecha()","    pintar()","    derecha()","    abajo()","    derecha()")},
+ {id:"pe3",grp:"QX",title:"La espiral",goal:13,req:["for"],rows:["R.....","#####.","...E#.",".####.","XXXXX."],pre:MAIN0,
+  sol:pm("repetir(5):","    derecha()","repetir(4):","    abajo()","repetir(5):","    izquierda()","    pintar()","repetir(2):","    arriba()","repetir(3):","    derecha()")},
+ {id:"pe4",grp:"QY",title:"Fila, columna y fila",goal:12,req:["for"],rows:["RXXXX","####V","####V","#XXXV","#E###"],pre:MAIN0,
+  sol:pm("repetir(4):","    derecha()","    pintar()","repetir(3):","    abajo()","    bailar()","repetir(3):","    izquierda()","    pintar()","abajo()"),
+  tip:["Sin ayuda","Escribí cada tramo del camino con su repetir"]},
+ {id:"pe5",grp:"QY",title:"Arriba y abajo",goal:12,req:["for"],rows:["#B#B#B##","RVXVXVXE","#B#B#B##"],pre:MAIN0,
+  sol:pm("repetir(3):","    derecha()","    bailar()","    arriba()","    abajo()","    abajo()","    arriba()","    derecha()","    pintar()","derecha()")},
+ {id:"pe6",grp:"QY",title:"Subir y bajar",goal:12,req:["for"],rows:["###.X####","##.X.V###","#.X##.V##",".X####.V#","R######.E"],pre:MAIN0,
+  sol:pm("repetir(4):","    arriba()","    derecha()","    pintar()","repetir(3):","    abajo()","    derecha()","    bailar()","abajo()","derecha()")},
+ {id:"pe7",grp:"QY",title:"La serpiente",goal:11,req:["for2"],rows:["RXXX","VVV.",".XXX","VVV.","E###"],pre:MAIN0,
+  sol:pm("repetir(2):","    repetir(3):","        derecha()","        pintar()","    abajo()","    repetir(3):","        izquierda()","        bailar()","    abajo()"),
+  tip:["El último y el más difícil","Ida y vuelta, dos veces: ¿qué va adentro del repetir de afuera?"]},
  /* Parte 3: funciones con bloques (los niveles de Funciones de 9 a 12) y al final una función que llama a otra */
  {id:"pf1",grp:"PI",title:"Llamá a la función",max:7,pre:{A:"r r u"},lock:["A"],rows:["######E","####...","##...##","R..####"],sol:"A=(r r u); A A A",
   tip:["¡Llamá a la función para ahorrar bloques!","Mirá abajo: la función se crea con def y se llama con su nombre y ()"]},
@@ -671,6 +721,10 @@ export const PY_CHALLENGES=[
    {title:"La gran escalera",rows:["R..#...","##B#.#.","#....##","#.##.#.","#..#B..","#.###..","...#..E"],pre:MAIN0,sol:"def main():\n    repetir(3):\n        repetir(2):\n            derecha()\n        repetir(2):\n            abajo()\n\nmain()\n"},
    {title:"La montaña bailarina",rows:["R.####E","#..#...","##.....","###V.##"],pre:MAIN0,sol:"def main():\n    repetir(3):\n        derecha()\n        abajo()\n    bailar()\n    repetir(3):\n        derecha()\n        arriba()\n\nmain()\n"},
    {title:"Dos pasillos",rows:["RXVXV","####V","####V","####E"],pre:MAIN0,sol:"def main():\n    repetir(2):\n        derecha()\n        pintar()\n        derecha()\n        bailar()\n    repetir(2):\n        abajo()\n        bailar()\n    abajo()\n\nmain()\n"}]},
+ {id:"xpw",part:2.5,tools:"rpb",strict:true,title:"Desafío de escribir el código",t3:300,t2:480,levels:[
+   {title:"La vuelta",rows:["R....","####.","####.","####.","E...."],pre:MAIN0,sol:pm("repetir(4):","    derecha()","repetir(4):","    abajo()","repetir(4):","    izquierda()")},
+   {title:"Escalera bailarina",rows:["R.####","#V.###","##V.##","###V.#","####VE"],pre:MAIN0,sol:pm("repetir(4):","    derecha()","    abajo()","    bailar()","derecha()")},
+   {title:"Baterías arriba",rows:["#B#B#B##","RX.X.X.E"],pre:MAIN0,sol:pm("repetir(3):","    derecha()","    pintar()","    arriba()","    abajo()","    derecha()","derecha()")}]},
  {id:"xp0",part:3,blocks:true,cls:3,tools:"rpbf",strict:true,title:"Desafío de funciones",t3:150,t2:240,levels:[
    {title:"Pintar con función",max:10,rows:["EX..X..##","######X.R"],sol:"A=(l l p); A u A l A l"},
    {title:"Bailar con función",max:10,rows:["R.V######","##..V..VE"],sol:"A=(r r b); A d A r A r"},
@@ -685,7 +739,7 @@ export const PY_CHALLENGES=[
    {title:"Filas que crecen",rows:["RX#####","#.XX###","###.XXX","######E"],pre:MAIN0,sol:"def fila(n):\n    repetir(n):\n        derecha()\n        pintar()\n\ndef main():\n    largo = 1\n    repetir(3):\n        fila(largo)\n        abajo()\n        largo = largo + 1\n\nmain()\n"}]}];
 /* mundos de Python: solo el 1 se abre de momento */
 export const PY_WORLDS=[
- {id:1,theme:"seq",title:"Secuencia",sub:"secuencia y repetir: bloques y su código en Python",c:"#3776AB",l:"#DCE9F7",parts:[1,1.5,1.7,2]},
+ {id:1,theme:"seq",title:"Secuencia",sub:"secuencia y repetir: bloques y su código en Python",c:"#3776AB",l:"#DCE9F7",parts:[1,1.5,1.7,2,2.5,2.7]},
  {id:2,theme:"opt",title:"Funciones",sub:"def, escribir código, variables y while",c:"#5B6CF0",l:"#E3E6FF",parts:[3,4,5,5.5],lock:true},
  {id:3,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[],lock:true}];
 /* pasa a la edición Python: reemplaza partes, grupos, niveles y desafíos, y saca los códigos de clase (son del juego de bloques) */

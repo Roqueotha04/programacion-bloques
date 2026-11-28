@@ -784,7 +784,7 @@ export function boot(hidden?: Record<string, number[]>) {
     if(c.classList.contains("locked")){ if(c.dataset.code) return askCode(+c.dataset.code);
       bumpEl(c,"no"); SND.nope(); return toast(ICO.lock("#FFC21A"),c.dataset.why); }
   
-    const mp=c.dataset.id==="custom"?SAVE.custom:MISSIONS.find(x=>x.id===c.dataset.id); if(mp) startPlay(mp);
+    const mp=c.dataset.id==="custom"?customMap(SAVE.custom.rows):MISSIONS.find(x=>x.id===c.dataset.id); if(mp) startPlay(mp);
   
   });
   
@@ -848,7 +848,8 @@ export function boot(hidden?: Record<string, number[]>) {
     G.fun=/[OUkjcKJC]/.test(map.rows.join("")); G.nK=[...new Set(map.rows.join("").match(/[kjc]/g)||[])]; /* portales y llaves */
     G.py=!!map.py; G.code=G.py?(PYCODE[map.id]??(map.pre??PY_START)):""; G.pyAst=null; $("game").classList.toggle("pymode",G.py);
     /* modo «Elegir» (cada línea con selects): obligatorio con pick:"only" (parte 2); en los demás niveles de código se elige con el botón */
-    G.pickOnly=G.py&&map.pick==="only"; G.pick=G.py&&(G.pickOnly||PY_PICK); G.pkSel=null;
+    /* pick:"write" (partes 2.5 y 2.7): solo se escribe, sin el botón «Elegir» */
+    G.pickOnly=G.py&&map.pick==="only"; G.writeOnly=G.py&&map.pick==="write"; G.pick=G.py&&!G.writeOnly&&(G.pickOnly||PY_PICK); G.pkSel=null;
 
 
     setTop(map.num||ICO.pencil(),map.ch?`Desafío · Nivel ${map.num} de 3`:map.title); renderTopStars();
@@ -1228,7 +1229,7 @@ export function boot(hidden?: Record<string, number[]>) {
     $("goal").classList.toggle("hidden",G.map.goal==null); if(G.map.goal!=null) $("goal").innerHTML=starIco(true)+"meta "+G.map.goal;
     $("runBtn").classList.toggle("ready",!!G.code.trim()); resetClear();
     const blocksBox=`<div class="pyblocks"><h5>${ICO.blocks()}Así se ve en bloques</h5><div id="pybl"></div></div>`;
-    const sw=G.pickOnly?"":`<div class="picksw" role="group" aria-label="Cómo armar el código"><button data-pymode="pick"${G.pick?' class="on"':""}>☰ Elegir</button><button data-pymode="write"${G.pick?"":' class="on"'}>✎ Escribir</button></div>`;
+    const sw=G.pickOnly||G.writeOnly?"":`<div class="picksw" role="group" aria-label="Cómo armar el código"><button data-pymode="pick"${G.pick?' class="on"':""}>☰ Elegir</button><button data-pymode="write"${G.pick?"":' class="on"'}>✎ Escribir</button></div>`;
     if(G.pick){ if(!full&&$("pickrows")){ pickRender(); pyBlocks(G.code); return; }
       $("canvas").innerHTML=sw+`<div class="picked" id="pickrows"></div>`+blocksBox; G.pyBlocksLn=null; pickRender(); pyBlocks(G.code); return; }
     if(!full&&$("pyta")) return;
@@ -2187,6 +2188,8 @@ export function boot(hidden?: Record<string, number[]>) {
   
     {id:"#",label:"Caja",svg:rockSVG},{id:"B",label:"Batería",svg:batSVG},{id:".",label:"Borrar",svg:ICO.eraser}];
   
+  /* mapa propio (cls 0: sin tope de acciones). En la edición Python se resuelve escribiendo código (con repetir), no con bloques */
+  function customMap(rows){ const map={id:"custom",cls:0,title:"Mi mapa",rows}; return PY_ED?{...map,py:true,tools:"r"}:map; }
   function blankGrid(s){ return [...Array(s)].map(()=>Array(s).fill(".")); }
   
   function openEditor(){
@@ -2229,11 +2232,11 @@ export function boot(hidden?: Record<string, number[]>) {
   
     if(!find(rows,"E")) return say("warn",ICO.star(),"Falta la estrella","","","edMsg");
   
-    const map={id:"custom",cls:0,title:"Mi mapa",rows};
+    const map=customMap(rows);
   
     if(!shortest(map,startState(map))) return say("err",rockSVG(),"No hay camino","Sacá alguna caja","","edMsg");
   
-    SAVE.custom=map; persist(); PROGS.custom=[]; startPlay(map); };
+    SAVE.custom=map; persist(); PROGS.custom=[]; delete PYCODE.custom; startPlay(map); };
   
   
   

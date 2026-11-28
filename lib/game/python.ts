@@ -203,23 +203,23 @@ export function* pyWalk(prog,test){
 export function pyLines(code){ return String(code).split("\n").filter(l=>{ const h=l.indexOf("#"); return (h>=0?l.slice(0,h):l).trim(); }).length; }
 
 /* lo que pide el nivel (req) para la 2.ª estrella. Devuelve la primera que falta, o null si están todas:
-   def: una función propia (además de main) que se llama · def2: una función que llama a otra · for (repetir) · while · if
+   def: una función propia (además de main) que se llama · def2: una función que llama a otra · for (repetir) · for2 (un repetir adentro de otro) · while · if
    var: una variable que se guarda y se usa · var2: una variable que cambia (se asigna 2 veces o con += / -=)
    param: una función con parámetro que lo usa y se llama con un valor */
 export const PY_REQ_TIP={def:"Creá una función propia (además de main) y llamala",def2:"Hacé que una función llame a otra función tuya",
   var:"Guardá el número en una variable y usala",var2:"Hacé que la variable cambie: pasos = pasos + 1",param:"Usá una función con parámetro: def avanzar(n):",
-  for:"Usá repetir(…): para repetir",while:"Usá while para repetir hasta llegar",if:"Usá if para decidir"};
+  for:"Usá repetir(…): para repetir",for2:"Poné un repetir adentro de otro repetir",while:"Usá while para repetir hasta llegar",if:"Usá if para decidir"};
 export function pyMissing(prog,req){ if(!req||!req.length) return null;
-  const defs=[], calls=[], sets=new Map(), reads=new Set(), has={for:false,while:false,if:false};
+  const defs=[], calls=[], sets=new Map(), reads=new Set(), has={for:false,while:false,if:false}; let for2=false;
   const ex=e=>{ if(!e) return; if(e.k==="name") reads.add(e.n); ["a","b"].forEach(k=>ex(e[k])); (e.args||[]).forEach(ex); };
   const callsIn=list=>{ const o=[]; const v=l=>l.forEach(x=>{ if(x.k==="call") o.push(x); if(x.body) v(x.body); if(x.orelse) v(x.orelse); }); v(list); return o; };
   const readsIn=list=>{ const o=new Set(); const e=x=>{ if(!x) return; if(x.k==="name") o.add(x.n); ["a","b"].forEach(k=>e(x[k])); (x.args||[]).forEach(e); };
     const v=l=>l.forEach(x=>{ e(x.e); e(x.cond); (x.args||[]).forEach(e); if(x.body) v(x.body); if(x.orelse) v(x.orelse); }); v(list); return o; };
   const v=(list,loop)=>list.forEach(x=>{
-    if(x.k==="def") defs.push(x); if(x.k==="call") calls.push(x); if(x.k in has) has[x.k]=true;
+    if(x.k==="def") defs.push(x); if(x.k==="call") calls.push(x); if(x.k in has) has[x.k]=true; if(x.k==="for"&&loop==="for") for2=true;
     if(x.k==="set"){ const c=sets.get(x.n)||0; sets.set(x.n,c+(x.op!=="="||loop?2:1)); }
     ex(x.e); ex(x.cond); (x.args||[]).forEach(ex);
-    if(x.body) v(x.body,loop||x.k==="for"||x.k==="while"); if(x.orelse) v(x.orelse,loop); });
+    if(x.body) v(x.body,x.k==="for"?"for":loop||x.k==="while"); if(x.orelse) v(x.orelse,loop); });
   v(prog.body,false);
   const user=new Set(defs.map(d=>d.name).filter(n=>n!=="main")), called=new Set(calls.map(c=>c.name));
   const ok={
@@ -228,7 +228,7 @@ export function pyMissing(prog,req){ if(!req||!req.length) return null;
     var:()=>[...sets.keys()].some(n=>reads.has(n)),
     var2:()=>[...sets].some(([n,c])=>c>=2&&reads.has(n)),
     param:()=>defs.some(d=>d.params.length&&d.params.some(p=>readsIn(d.body).has(p))&&calls.some(c=>c.name===d.name&&c.args.length)),
-    for:()=>has.for, while:()=>has.while, if:()=>has.if};
+    for:()=>has.for, for2:()=>for2, while:()=>has.while, if:()=>has.if};
   return req.find(r=>!ok[r]())||null; }
 
 /* ---------- de Python a texto de bloque (el espejo al revés, debajo del código) ---------- */
