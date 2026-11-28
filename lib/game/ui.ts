@@ -1632,7 +1632,7 @@ export function boot(hidden?: Record<string, number[]>) {
   
     const s=splitA(b.closest(".rep").dataset.a), blk=getList(s.f,s.path.slice(0,-1))[s.path[s.path.length-1]];
   
-    blk.n=Math.max(2,Math.min(10,blk.n+(b.hasAttribute("data-plus")?1:-1))); SND.add(); changed();
+    blk.n=Math.max(2,Math.min(15,blk.n+(b.hasAttribute("data-plus")?1:-1))); SND.add(); changed();
   
   });
   
