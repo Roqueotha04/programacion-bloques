@@ -36,5 +36,6 @@ export function freshSave() {
     faces: ["normal"],
     seen: ["A", "PA"], /* primer grupo de cada edición (PA: Python), para que no avise «nuevo» al entrar */
     codes: [],
+    robot: { ev: [] }, /* robot de eventos: un lugar por posición, null o {key, body}; persiste entre niveles */
   };
 }
