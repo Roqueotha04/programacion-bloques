@@ -7,7 +7,7 @@ import {
   ACTS, DIRS, MAXSTEPS, MAXACT, countProgram, hasCall, parseSol, cellColor, cellsOf, sense, pickWorlds, worldMap, countB, countBlocks, find,
   fmtTime, goalLeft, goalMet, groupState, hasE, hasRepeat, hasRepeatAll, limitFor, maxStars, optFor, starsAdv, starsPy,
   chOf, gateTxt, partDone, partName, selfTest, shortest, starsFor, startState, timeStars,
-  tryAct, tryMove, walk, EVMAX, DOORS, MULTI, multiCells,
+  tryAct, tryMove, walk, inlineCalls, EVMAX, DOORS, MULTI, multiCells,
 } from "./engine";
 import { parsePy, pyWalk, pyLines, pyMissing, PY_REQ_TIP, blocksToPy, pyHTML, pyExprText, pyCondText } from "./python";
 import { freshSave, isKids, isProfe, isPython, saveKey } from "./save";
@@ -48,6 +48,7 @@ export function boot(hidden?: Record<string, number[]>) {
   if(!Array.isArray(SAVE.faces)) SAVE.faces=["normal"];
   else if(!SAVE.faces.includes("normal")) SAVE.faces.unshift("normal");
   if(!Array.isArray(SAVE.codes)) SAVE.codes=[];
+  if(!Array.isArray(SAVE.toolbox)) SAVE.toolbox=[]; /* guardados viejos no tienen caja de funciones */
   SAVE.codes=SAVE.codes.map(c=>c===3?4:c); /* Repetir pasó de la parte 3 a la 4: el código ya ingresado sigue valiendo */
   function applyProfe(){ if(PROFE){ SAVE.seen=GROUPS.map(g=>g.id).concat(CHALLENGES.map(c=>c.id)); SAVE.owned=["robi","gato","chica","astro","dino","princesa","lentes","rayo","caballero","valquiria","rey"]; SAVE.faces=["normal","guino","enojado","cool"]; } }
   /* el desafío de cada parte se abre al terminar (con al menos 1 estrella) todos sus niveles */
@@ -256,6 +257,7 @@ export function boot(hidden?: Record<string, number[]>) {
     trash:(c="#5F7F96")=>`<svg viewBox="0 0 32 32"><path d="M6 9h20M13 9V6h6v3M8.5 9l1.5 18h12l1.5-18M13.5 14v8M18.5 14v8" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   
     blocks:()=>`<svg viewBox="0 0 32 32"><rect x="4" y="4" width="22" height="10" rx="3" fill="#3B82F0"/><rect x="4" y="17" width="22" height="10" rx="3" fill="#FF9A2E"/></svg>`,
+    tbox:(c="#5B6CF0")=>`<svg viewBox="0 0 32 32"><path d="M11 12V8a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v4" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round"/><rect x="3" y="11" width="26" height="17" rx="4" fill="${c}"/><rect x="13" y="16" width="6" height="5" rx="1.5" fill="rgba(0,0,0,.28)"/></svg>`,
   
     back:()=>`<svg viewBox="0 0 32 32"><rect x="4" y="4" width="10" height="10" rx="3" fill="#fff"/><rect x="18" y="4" width="10" height="10" rx="3" fill="#fff"/><rect x="4" y="18" width="10" height="10" rx="3" fill="#fff"/><rect x="18" y="18" width="10" height="10" rx="3" fill="#fff"/></svg>`,
   
@@ -318,6 +320,8 @@ export function boot(hidden?: Record<string, number[]>) {
   
   { let i=0; $("heroTitle").innerHTML="Programa con GENI".split(" ").map(w=>`<b class="word">${[...w].map(ch=>`<span aria-hidden="true" style="--i:${i++};color:${w==="GENI"?"#3E6FA8":"#14325C"}">${ch}</span>`).join("")}</b>`).join(" "); }
   $("shopBtn").innerHTML=ICO.palette()+"<span>Taller del robot</span>"; $("mapBtn").innerHTML=ICO.pencil()+"<span>Mapa propio</span>";
+  $("tbMenuBtn").innerHTML=ICO.tbox("#5B6CF0")+"<span>Mi caja</span>"; $("toolboxBtn").innerHTML=ICO.tbox("currentColor")+"<span>Mi caja</span>";
+  if(ED.kind!=="normal") $("tbMenuBtn").classList.add("hidden"); /* la caja de funciones es del juego normal */
   
   $("resetBtn").innerHTML=ICO.trash("currentColor")+"Borrar progreso";
   
@@ -748,13 +752,14 @@ export function boot(hidden?: Record<string, number[]>) {
   
     if(!b.classList.contains("ask")){ b.classList.add("ask"); b.innerHTML=ICO.trash("#fff")+"¿Seguro? Tocá otra vez"; SND.nope(); resetT=setTimeout(resetResetBtn,4000); return; }
   
-    SAVE=FRESH(); applyProfe(); persist(); for(const k in PROGS) delete PROGS[k]; for(const k in FUNCS) delete FUNCS[k]; for(const k in NAMES) delete NAMES[k]; for(const k in PYCODE) delete PYCODE[k];
+    SAVE=FRESH(); applyProfe(); persist(); for(const k in PROGS) delete PROGS[k]; for(const k in FUNCS) delete FUNCS[k]; for(const k in FST) delete FST[k]; for(const k in NAMES) delete NAMES[k]; for(const k in PYCODE) delete PYCODE[k];
 
     resetResetBtn(); renderMenu(); SND.trash(); toast(ICO.robot(),"Progreso borrado. ¡A empezar de nuevo!"); }
   
   $("menu").addEventListener("click",e=>{
   
     if(e.target.closest("#shopBtn")) return openShop();
+    if(e.target.closest("#tbMenuBtn")) return openToolbox();
   
     if(e.target.closest("#resetBtn")) return askReset();
     if(e.target.closest("#mapBtn")){ WORLD="map"; renderMenu(); return show("menu"); }
@@ -820,7 +825,7 @@ export function boot(hidden?: Record<string, number[]>) {
   
   /* ================= juego ================= */
   
-  let G=null; const PROGS={}, FUNCS={}, NAMES={}, EVS={}; /* EVS: eventos por nivel {tecla:{x,y,body}} (tampoco se guardan en localStorage) */ /* funciones y sus nombres por nivel (no se guardan en localStorage, como PROGS) */
+  let G=null; const PROGS={}, FUNCS={}, NAMES={}, EVS={}, FST={}; /* FST: lugares de función de cada nivel {act:[ids en uso], src:{id:herramienta de la caja}, edit:{id:true}} */ /* EVS: eventos por nivel {tecla:{x,y,body}} (tampoco se guardan en localStorage) */ /* funciones y sus nombres por nivel (no se guardan en localStorage, como PROGS) */
   const PYCODE={}; /* código de Python por nivel (tampoco se guarda en localStorage) */
   const PY_START="def main():\n    ...\n\nmain()\n";
   let PY_PICK=true; /* en los niveles que dejan elegir: true = «Elegir» (selects), false = «Escribir». Se recuerda entre niveles */
@@ -832,13 +837,16 @@ export function boot(hidden?: Record<string, number[]>) {
     const fids=(map.tools??"r").includes("f")?(map.fns===2?["A","B"]:["A"]):[];
     if(!FUNCS[map.id]){ FUNCS[map.id]={}; NAMES[map.id]={}; fids.forEach(f=>{ FUNCS[map.id][f]=map.pre&&map.pre[f]?parseSol(map.pre[f]):[]; }); }
   
+    /* niveles con funciones del juego normal: no hay ninguna de entrada, «Agregar función» ocupa un lugar (las armadas por el nivel, pre, ya están) */
+    const dyn=fids.length>0&&ED.kind==="normal"&&!map.py&&!map.ev;
+    if(!FST[map.id]||FST[map.id].dyn!==dyn) FST[map.id]={dyn,act:dyn?fids.filter(f=>(map.pre&&map.pre[f])||(map.lock||[]).includes(f)):fids.slice(),src:{},edit:{}};
     const S=startState(map), opt=optFor(map,shortest(map,S));
   
     const tools=map.tools??"r"; /* el mapa propio (cls 0) tiene repetir */
   
     G={map,rows:map.rows,n:map.rows.length,m:map.rows[0].length,nB:countB(map.rows),nX:cellsOf(map.rows,"X").length,nV:cellsOf(map.rows,"V").length,nM:multiCells(map.rows).length,
   
-       prog:PROGS[map.id],funcs:FUNCS[map.id],names:NAMES[map.id],fids,fn:fids.length>0,lock:map.lock||[],run:0,busy:false,ctx:null,S,tools,rep:tools.includes("r"),opt,max:limitFor(map,opt),hint:false,
+       prog:PROGS[map.id],funcs:FUNCS[map.id],names:NAMES[map.id],fids,fn:fids.length>0,dyn,act:FST[map.id].act,src:FST[map.id].src,edit:FST[map.id].edit,pre:Object.keys(map.pre||{}),lock:map.lock||[],run:0,busy:false,ctx:null,S,tools,rep:tools.includes("r"),opt,max:limitFor(map,opt),hint:false,
        ev:!!map.ev,free:!!map.free,capture:null,keys:map.keys?[...map.keys]:[],evs:EVS[map.id],listen:false,live:false,pn:0,kq:Promise.resolve()}; /* eventos: teclas del nivel, sus bloques (evs), si espera teclas (listen) y cuántas acciones hizo (pn) */
   
     /* mundos: wm = mapa del mundo que se está jugando, worlds = filas de los mundos de este intento, wi = mundo actual (null si no corre) */
@@ -846,7 +854,7 @@ export function boot(hidden?: Record<string, number[]>) {
     G.wm=map; G.worlds=map.worlds?pickWorlds(map):null; G.wi=null; G.keepW=false; G.conds=map.conds||["x","v"]; /* en el si siempre se elige el color: roja o verde */
     /* Python: el programa es texto (G.code); se lee con parsePy al tocar Ir */
     G.fun=/[OUkjcKJC]/.test(map.rows.join("")); G.nK=[...new Set(map.rows.join("").match(/[kjc]/g)||[])]; /* portales y llaves */
-    G.py=!!map.py; G.code=G.py?(PYCODE[map.id]??(map.pre??PY_START)):""; G.pyAst=null; $("game").classList.toggle("pymode",G.py);
+    G.py=!!map.py; G.tb=G.dyn; /* caja de funciones: solo en los niveles con funciones del juego normal */ G.code=G.py?(PYCODE[map.id]??(map.pre??PY_START)):""; G.pyAst=null; $("game").classList.toggle("pymode",G.py);
     /* modo «Elegir» (cada línea con selects): obligatorio con pick:"only" (parte 2); en los demás niveles de código se elige con el botón */
     /* pick:"write" (partes 2.5 y 2.7): solo se escribe, sin el botón «Elegir» */
     G.pickOnly=G.py&&map.pick==="only"; G.writeOnly=G.py&&map.pick==="write"; G.pick=G.py&&!G.writeOnly&&(G.pickOnly||PY_PICK); G.pkSel=null;
@@ -854,7 +862,7 @@ export function boot(hidden?: Record<string, number[]>) {
 
     setTop(map.num||ICO.pencil(),map.ch?`Desafío · Nivel ${map.num} de 3`:map.title); renderTopStars();
 
-    $("hintBtn").classList.toggle("hidden",!!map.ch||!!map.need||!!map.worlds||map.cls===3||G.py||G.ev); $("stepBtn").classList.toggle("hidden",G.ev); $("pauseBtn").classList.toggle("hidden",G.ev); $("pauseBtn").disabled=true; renderKeypad();
+    $("hintBtn").classList.toggle("hidden",!!map.ch||!!map.need||!!map.worlds||map.cls===3||G.py||G.ev); $("stepBtn").classList.toggle("hidden",G.ev); $("toolboxBtn").classList.toggle("hidden",!G.tb); $("fcount").classList.toggle("hidden",!G.dyn); $("pauseBtn").classList.toggle("hidden",G.ev); $("pauseBtn").disabled=true; renderKeypad();
 
     renderPalette(); show("game"); drawBoard(false,true); renderProg(true);
   
@@ -870,7 +878,7 @@ export function boot(hidden?: Record<string, number[]>) {
     else if(map.adv) say("",ICO.blocks(),"¡Una función que se llama a sí misma!",`Creá tu función y llamala adentro de ella misma: se repite hasta llegar a la estrella${G.nX||G.nV?" · Pintá las rojas y bailá en las verdes":""} · ${lim}`);
     else if(map.worlds) say("",ICO.ifq("#6366F1"),"¡El mapa cambia!",`Tu programa tiene que funcionar en todos los mapas · Normal: de a uno · Doble: todos a la vez · ${lim}`);
     else if((G.nV||G.nX)&&!tools.includes("i")&&!tools.includes("n")) say("",ICO.music("#11986A"),G.nX?"Pintá las rojas y bailá en las verdes":G.nV>1?"¡Bailá en las celdas verdes!":"¡Bailá en la celda verde!",`Después, a la estrella${map.cls===2?" · "+lim:""}`);
-    else if(G.fn) say("",ICO.blocks(),G.fids.every(f=>G.lock.includes(f))?"¡Llamá a la función para ahorrar bloques!":"¡Creá una función y llamala varias veces!",lim);
+    else if(G.fn) say("",ICO.blocks(),G.fids.every(f=>G.lock.includes(f))?"¡Llamá a la función para ahorrar bloques!":G.dyn?"¡Agregá una función y llamala varias veces!":"¡Creá una función y llamala varias veces!",lim);
     else if(G.nV) say("",ICO.ifq("#11986A"),"Rojas: pintar · Verdes: bailar",`Usá el bloque si y llegá a la estrella · ${lim}`);
   
     else if(G.nX&&tools.includes("i")) say("",ICO.ifq("#11986A"),"¡Pintá solo las rojas!",`Usá el bloque si y llegá a la estrella · ${lim}`);
@@ -1109,7 +1117,7 @@ export function boot(hidden?: Record<string, number[]>) {
   
       cats+=`<button class="cat" data-g="pg-ctl"><i style="background:var(--ctl)"></i>Control</button>`; }
   
-    if(G.fn){ h+=`<div class="pgroup" id="pg-fn"><h4><i style="background:var(--fn)"></i>Funciones</h4>${G.fids.map(f=>blockHTML({t:"call",f},null,true)).join("")}</div>`;
+    if(G.fn){ h+=`<div class="pgroup" id="pg-fn"><h4><i style="background:var(--fn)"></i>Funciones</h4>${G.dyn?addFnHTML(true):""}${G.act.map(f=>blockHTML({t:"call",f},null,true)).join("")}</div>`;
       cats+=`<button class="cat" data-g="pg-fn"><i style="background:var(--fn)"></i>Funciones</button>`; }
     /* eventos: arriba de todo el bloque «al apretar» (se le cambia la tecla tocándola) */
     if(G.ev){ h=`<div class="pgroup" id="pg-evt"><h4><i style="background:var(--evt)"></i>Eventos</h4>${blockHTML({t:"listen"},null,true)}${G.free?evHTML("*",true):G.keys.map(k=>evHTML(k,true)).join("")}</div>`+h;
@@ -1148,6 +1156,14 @@ export function boot(hidden?: Record<string, number[]>) {
   
   const escH=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const fnLabel=f=>(G.names[f]||"").trim()?escH(G.names[f].trim()):"Función "+f; /* el nombre libre siempre va escapado */
+  /* ---------- caja de funciones (ids «a»–«h» solo para guardarlas) y lugares de función del nivel ----------
+     En los niveles con funciones (G.dyn) no hay ninguna de entrada: «Agregar función» ocupa un lugar (hasta fids.length: 1 o 2),
+     creando una de cero o copiando una de la caja (bloqueada hasta tocar «Editar»). Cuenta como cualquier función del nivel */
+  const TB_MAX=8, TB_IDS="abcdefgh";
+  const NEED={paint:"p",dance:"b",flip:"t",penon:"n",penoff:"n",repeat:"r",if:"i",else:"e"};
+  const toolFits=l=>l.every(b=>(!NEED[b.t]||G.tools.includes(NEED[b.t]))&&(!b.body||toolFits(b.body)));
+  const lockedF=f=>G.lock.includes(f)||(G.dyn&&!!G.src[f]&&!G.edit[f]); /* bloqueada: la del nivel, o una de la caja sin «Editar» */
+  const freeSlot=()=>G.fids.find(f=>!G.act.includes(f));
   function blockHTML(b,addr,pal){
   
     const at=pal?`data-new="${b.t==="call"?"call:"+b.f:b.t==="repeat"?"rep":b.t==="move"?b.dir:b.t}"`:`data-a="${addr}"`;
@@ -1186,10 +1202,24 @@ export function boot(hidden?: Record<string, number[]>) {
   function listHTML(list,prefix){ return list.map((b,i)=>blockHTML(b,prefix===""?String(i):prefix.endsWith(":")?prefix+i:prefix+"."+i,false)).join(""); }
   
   /* mis funciones: una caja en forma de C por función, con su nombre editable (los bloques de dentro tienen dirección «A:0.1») */
+  /* botón «Agregar función» con el cupo del nivel (1 o 2): en la paleta y abajo */
+  function addFnHTML(pal){ const n=G.act.length, N=G.fids.length, full=!freeSlot();
+    return `<div class="fadd${pal?" inpal":""}"><span class="fcap${full?" full":""}">Funciones: ${n} de ${N}</span>`+
+      (full?`<span class="fnote">Llegaste al límite: ${N} ${N===1?"función":"funciones"}</span>`:`<button class="faddbtn" data-addfn>＋ Agregar función</button>`)+`</div>`; }
+  /* mis funciones: una caja en forma de C por función en uso, con su nombre (los bloques de dentro tienen dirección «A:0.1») */
+  function fnBoxHTML(f){ const lk=lockedF(f), fix=G.lock.includes(f), tool=G.dyn&&G.src[f], nb=G.funcs[f].length?countBlocks(G.funcs[f]):0;
+    let btns="";
+    if(G.dyn&&!fix){
+      if(tool) btns+=G.edit[f]?`<button class="fbtn ok" data-fdone="${f}" title="Guardar los cambios en tu caja">Listo</button>`:`<button class="fbtn edit" data-fedit="${f}" title="Para cambiarla hay que editarla">Editar</button>`;
+      else btns+=`<button class="fbtn save" data-fsave="${f}" title="Guardar esta función en tu caja: la podés usar en todos tus programas">${ICO.tbox("#fff")}<span>Guardar en mi caja</span></button>`;
+      if(!G.pre.includes(f)) btns+=`<button class="fbtn del" data-fdel="${f}" title="Sacar esta función del nivel">${ICO.trash("#fff")}<span>Quitar</span></button>`; }
+    return `<div class="rep fnbox${lk?" lock":""}${tool&&!G.edit[f]?" tool":""}${tool&&G.edit[f]?" editing":""}" data-fn="${f}"><div class="rtop"><span class="ic">ƒ</span><input class="fname" data-fname="${f}" maxlength="14" value="${escH(G.names[f]||"")}" placeholder="Función ${f}" aria-label="Nombre de la función ${f}"${lk||tool?" disabled":""}>`+
+      (G.dyn?`<span class="fnn">${nb} ${nb===1?"bloque":"bloques"}</span>`:"")+(fix?`<span class="lk">${ICO.lock("#fff")}</span>`:lk?`<span class="lk" title="Es una herramienta de tu caja: tocá Editar para cambiarla">${ICO.lock("#fff")}</span>`:"")+
+      (btns?`<span class="fbtns">${btns}</span>`:"")+`</div>`+
+      `<div class="mouth"><div class="arm"></div><div class="slot list" data-l="${f}:">${G.funcs[f].length?listHTML(G.funcs[f],f+":"):'<div class="ph"></div>'}</div></div><div class="rbot"></div></div>`; }
   function fnsHTML(){ if(!G.fn) return "";
-    return `<div class="fns"><h5>Mis funciones</h5>${G.fids.map(f=>{ const lk=G.lock.includes(f);
-      return `<div class="rep fnbox${lk?" lock":""}" data-fn="${f}"><div class="rtop"><span class="ic">ƒ</span><input class="fname" data-fname="${f}" maxlength="14" value="${escH(G.names[f]||"")}" placeholder="Función ${f}" aria-label="Nombre de la función ${f}"${lk?" disabled":""}>${lk?`<span class="lk">${ICO.lock("#fff")}</span>`:""}</div>`+
-        `<div class="mouth"><div class="arm"></div><div class="slot list" data-l="${f}:">${G.funcs[f].length?listHTML(G.funcs[f],f+":"):'<div class="ph"></div>'}</div></div><div class="rbot"></div></div>`; }).join("")}</div>`; }
+    if(!G.dyn) return `<div class="fns"><h5>Mis funciones</h5>${G.act.map(fnBoxHTML).join("")}</div>`;
+    return `<div class="fns"><h5>Mis funciones</h5>${G.act.length?G.act.map(fnBoxHTML).join(""):`<div class="fnempty">Todavía no tenés ninguna función.<br>Agregá una para usarla en tu programa.</div>`}${addFnHTML(false)}</div>`; }
   /* eventos: cada «al apretar» cuenta 1 y cada acción de su pila otro */
   const evUsed=()=>G.ev?Object.values(G.evs).reduce((a,e)=>a+1+countBlocks(e.body),0):0;
   function used(){ return countProgram(G.prog,G.funcs)+1+evUsed()-G.prog.filter(b=>b.t==="listen").length; } /* «escuchar eventos» no cuenta como bloque */
@@ -1210,6 +1240,7 @@ export function boot(hidden?: Record<string, number[]>) {
   
     const n=used(), c=$("count"); c.innerHTML=ICO.blocks()+`${n} / ${G.max}`; c.classList.toggle("full",n>=G.max); c.classList.remove("no");
   
+    if(G.dyn){ const fc=$("fcount"); fc.innerHTML=`<span class="fi">ƒ</span>Funciones ${G.act.length} / ${G.fids.length}`; fc.classList.toggle("full",!freeSlot()); }
     $("goal").classList.toggle("hidden",G.map.cls===2||G.map.cls===3||G.opt==null);
   
     if(G.map.cls!==2&&G.map.cls!==3) $("goal").innerHTML=starIco(true)+"meta "+G.opt;
@@ -1565,7 +1596,7 @@ export function boot(hidden?: Record<string, number[]>) {
         const k=Object.keys(G.evs).find(x=>G.evs[x].body.length<EVMAX);
         if(!k){ SND.nope(); return say("warn",ICO.key(),Object.keys(G.evs).length?"Todos los eventos están llenos":"Primero un «al apretar»",Object.keys(G.evs).length?`Cada evento lleva hasta ${EVMAX} acciones`:"Arrastrá un evento al programa y poné las acciones adentro"); }
         if(tooMany(1)) return; G.evs[k].body.push(newBlock(d.kind)); SND.snap(); changed(); freshAt("@"+k+":"+(G.evs[k].body.length-1)); return; }
-      if(d.inPal&&!tooMany(1)){ G.prog.push(newBlock(d.kind)); SND.snap(); changed(); freshAt(G.prog.length-1); } return; }
+      if(d.inPal){ if(tooMany(1)) return; G.prog.push(newBlock(d.kind)); SND.snap(); changed(); freshAt(G.prog.length-1); } return; }
 
     d.ghost.remove(); document.body.classList.remove("dragging"); $("trash").classList.remove("hot"); $("pal").classList.remove("drop");
 
@@ -1641,6 +1672,68 @@ export function boot(hidden?: Record<string, number[]>) {
   $("canvas").addEventListener("change",e=>{ const i=e.target.closest&&e.target.closest("[data-fname]"); if(!i||G.busy) return;
     G.names[i.dataset.fname]=i.value.trim().slice(0,14); renderPalette(); renderProg(); });
   $("canvas").addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.matches&&e.target.matches("[data-fname]")) e.target.blur(); });
+
+  /* ---------- caja de funciones: guardar, ver y borrar herramientas ---------- */
+  const clone=o=>JSON.parse(JSON.stringify(o));
+  /* quita de todos los programas las llamadas a una herramienta borrada */
+  function purgeCalls(l,id){ for(let i=l.length-1;i>=0;i--){ const b=l[i]; if(b.t==="call"&&b.f===id) l.splice(i,1); else if(b.body) purgeCalls(b.body,id); } }
+  /* guarda (o actualiza) el cuerpo de una función en la caja; devuelve la herramienta o null si no se pudo */
+  function putTool(f,name,id){ const body=G.funcs[f];
+    if(!body.length){ SND.nope(); say("warn",ICO.tbox(),"La función está vacía","Poné bloques adentro y después guardala"); return null; }
+    const flat=inlineCalls(body,G.funcs);
+    if(hasCall(flat)){ SND.nope(); say("warn",ICO.tbox(),"Esta función se llama a sí misma","Por ahora esas no entran en la caja"); return null; }
+    let t=SAVE.toolbox.find(x=>id?x.id===id:x.name.toLowerCase()===name.toLowerCase());
+    if(t) t.body=clone(flat);
+    else { const nid=[...TB_IDS].find(c=>!SAVE.toolbox.some(x=>x.id===c));
+      if(!nid){ SND.nope(); say("warn",ICO.tbox(),"Tu caja está llena",`Entran ${TB_MAX} funciones: abrí la caja y borrá alguna`); return null; }
+      t={id:nid,name:name.slice(0,14),body:clone(flat)}; SAVE.toolbox.push(t); t.fresh=true; }
+    persist(); return t; }
+  function saveTool(f){ if(!G||!G.dyn||G.busy) return;
+    const name=(G.names[f]||"").trim();
+    if(!name){ SND.nope(); const i=document.querySelector(`#canvas [data-fname="${f}"]`); if(i){ i.focus(); bumpEl(i,"no"); } return say("warn",ICO.tbox(),"Ponele un nombre","Así la encontrás después en tu caja"); }
+    const t=putTool(f,name); if(!t) return; const nuevo=t.fresh; delete t.fresh;
+    SND.bat(); toast(ICO.tbox("#5B6CF0"),nuevo?`¡Guardaste <b>${escH(name)}</b> en tu caja! Ya la podés usar en todos tus programas`:`Actualizaste <b>${escH(name)}</b> en tu caja`); }
+  /* sacar una función del nivel: se borran sus bloques y las llamadas a ella */
+  function dropSlot(f){ purgeCalls(G.prog,f); G.fids.forEach(x=>{ if(x!==f) purgeCalls(G.funcs[x],f); }); G.funcs[f]=[]; G.names[f]=""; delete G.src[f]; delete G.edit[f]; G.act.splice(G.act.indexOf(f),1); }
+  function addSlot(toolId){ const f=freeSlot(); if(!f) return; const t=toolId&&SAVE.toolbox.find(x=>x.id===toolId);
+    G.act.push(f); G.act.sort(); G.funcs[f]=t?clone(t.body):[]; G.names[f]=t?t.name:""; if(t){ G.src[f]=t.id; G.edit[f]=false; } else delete G.src[f];
+    closeModal(); SND.snap(); renderPalette(); changed();
+    const el=document.querySelector(`#canvas .fnbox[data-fn="${f}"]`); if(el){ el.classList.add("fresh"); el.scrollIntoView({block:"nearest",behavior:"smooth"}); } }
+  /* cabecera de cada herramienta: solo el nombre y una flecha; los bloques se ven al abrirla (una sola abierta a la vez) */
+  const tbTog=(t,n)=>`<button class="tbtog" data-tog aria-expanded="false" title="Ver qué tiene adentro"><i class="arw"></i><span class="ic">ƒ</span><b>${escH(t.name)}</b><span class="tbn">${n} ${n===1?"bloque":"bloques"}</span></button>`;
+  function wireAcc(d){ d.querySelectorAll("[data-tog]").forEach(b=>b.onclick=()=>{ const it=b.closest(".tbitem"), open=!it.classList.contains("open");
+    d.querySelectorAll(".tbitem.open").forEach(x=>{ x.classList.remove("open"); x.querySelector("[data-tog]").setAttribute("aria-expanded","false"); });
+    if(open){ it.classList.add("open"); b.setAttribute("aria-expanded","true"); } }); }
+  function openAddFn(){ if(!G||!G.dyn||G.busy||!freeSlot()) return; const tb=SAVE.toolbox, N=G.fids.length;
+    const items=tb.map(t=>{ const ok=toolFits(t.body), n=countBlocks(t.body);
+      return `<div class="tbitem"><div class="tbhead">${tbTog(t,n)}<button class="tbuse" data-use="${t.id}"${ok?"":" disabled"}>${ok?"Usar":"No entra en este nivel"}</button></div><div class="tbblocks">${listHTML(t.body,"")}</div></div>`; }).join("");
+    const d=openModal(`<span class="mico">${ICO.tbox("#5B6CF0")}</span><h2>Agregar función</h2><p>Este nivel deja <b>${N} ${N===1?"función":"funciones"}</b>. Ya usás <b>${G.act.length}</b>.</p>`+
+      `<div class="mbtns"><button class="mbtn" data-newfn>＋ Crear una nueva</button></div>`+
+      `<h3 class="tbsub">O usá una de tu caja</h3>`+(tb.length?`<div class="tblist">${items}</div>`:`<div class="tbempty">Tu caja está vacía.<br>Creá una función y tocá <b>«Guardar en mi caja»</b>.</div>`)+
+      `<div class="mbtns"><button class="mbtn alt" data-later>Cancelar</button></div>`);
+    d.querySelector(".mbox").classList.add("tbbox"); d.querySelector("[data-later]").onclick=closeModal; d.querySelector("[data-newfn]").onclick=()=>addSlot(null);
+    d.querySelectorAll("[data-use]").forEach(b=>b.onclick=()=>addSlot(b.dataset.use)); wireAcc(d); }
+  document.addEventListener("click",e=>{ if(!G||SCREEN!=="game"||G.busy||!G.dyn) return;
+    const b=e.target.closest&&e.target.closest("[data-fsave],[data-addfn],[data-fedit],[data-fdone],[data-fdel]"); if(!b||b.disabled) return;
+    if(b.dataset.addfn!==undefined) return openAddFn();
+    if(b.dataset.fsave) return saveTool(b.dataset.fsave);
+    if(b.dataset.fedit){ G.edit[b.dataset.fedit]=true; SND.add(); renderProg(); return toast(ICO.tbox("#5B6CF0"),"Estás editando tu herramienta: <b>cambia en todos tus programas</b>"); }
+    if(b.dataset.fdone){ const f=b.dataset.fdone, t=putTool(f,G.names[f]||"herramienta",G.src[f]); if(!t) return; const nuevo=t.fresh; delete t.fresh; G.src[f]=t.id; G.edit[f]=false; SND.bat(); renderProg();
+      return toast(ICO.tbox("#5B6CF0"),nuevo?`Guardaste <b>${escH(t.name)}</b> en tu caja`:`Cambiaste tu herramienta <b>${escH(t.name)}</b>`); }
+    if(b.dataset.fdel){ /* hay que tocar dos veces */
+      if(!b.classList.contains("ask")){ b.classList.add("ask"); b.querySelector("span").textContent="¿Seguro?"; SND.nope(); setTimeout(()=>{ if(b.isConnected){ b.classList.remove("ask"); b.querySelector("span").textContent="Quitar"; } },3000); return; }
+      dropSlot(b.dataset.fdel); SND.trash(); renderPalette(); changed(); } });
+  function openToolbox(){ const tb=SAVE.toolbox, inLevel=!!G&&SCREEN==="game"&&G.tb;
+    const items=tb.map(t=>`<div class="tbitem" data-tb="${t.id}"><div class="tbhead">${tbTog(t,countBlocks(t.body))}<button class="tbdel" data-del="${t.id}">${ICO.trash("currentColor")}<span>Borrar</span></button></div><div class="tbblocks">${listHTML(t.body,"")}</div></div>`).join("");
+    const d=openModal(`<span class="mico">${ICO.tbox("#5B6CF0")}</span><h2>Mi caja de funciones</h2><p>Las funciones que guardás son <b>tuyas</b>: las podés usar en <b>todos tus programas</b>.</p>`+
+      (tb.length?`<div class="tbcount">${tb.length} de ${TB_MAX}</div><div class="tblist">${items}</div>`:`<div class="tbempty">Todavía no guardaste ninguna.<br>Armá una función con nombre y tocá <b>«Guardar en mi caja»</b>.</div>`)+
+      `<div class="mbtns"><button class="mbtn" data-later>Listo</button></div>`);
+    d.querySelector(".mbox").classList.add("tbbox"); d.querySelector("[data-later]").onclick=closeModal; wireAcc(d);
+    d.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{ /* hay que tocar dos veces */
+      if(!b.classList.contains("ask")){ b.classList.add("ask"); b.querySelector("span").textContent="¿Seguro?"; SND.nope(); setTimeout(()=>{ if(b.isConnected){ b.classList.remove("ask"); b.querySelector("span").textContent="Borrar"; } },3000); return; }
+      const id=b.dataset.del; SAVE.toolbox=SAVE.toolbox.filter(t=>t.id!==id); persist();
+      SND.trash(); if(inLevel) renderProg(); openToolbox(); }); }
+  $("toolboxBtn").onclick=openToolbox;
   let clearT=null;
   
   function resetClear(){ clearTimeout(clearT); $("clearBtn").classList.remove("ask"); $("clearBtn").innerHTML=ICO.trash("currentColor")+(G&&G.py?"Volver al código inicial":"Borrar todo"); }
@@ -1650,11 +1743,11 @@ export function boot(hidden?: Record<string, number[]>) {
     if(G.py){ const start=G.map.pre??PY_START; if(G.busy||G.code===start) return; const b=$("clearBtn");
       if(!b.classList.contains("ask")){ b.classList.add("ask"); b.innerHTML=ICO.trash("#fff")+"¿Seguro?"; clearT=setTimeout(resetClear,3000); return; }
       G.code=start; delete PYCODE[G.map.id]; SND.trash(); changed(); renderProg(true); return say("",ICO.code("#3776AB"),"Código inicial",G.pick?"Armá tu programa y tocá Ir":"Escribí tu programa y tocá Ir"); }
-    if(G.busy||(!G.prog.length&&!Object.keys(G.evs).length&&!G.fids.some(f=>!G.lock.includes(f)&&G.funcs[f].length))) return; const b=$("clearBtn");
+    if(G.busy||(!G.prog.length&&!Object.keys(G.evs).length&&!G.act.some(f=>!G.lock.includes(f)&&(G.funcs[f].length||(G.dyn&&!G.pre.includes(f)))))) return; const b=$("clearBtn");
   
     if(!b.classList.contains("ask")){ b.classList.add("ask"); b.innerHTML=ICO.trash("#fff")+"¿Seguro?"; clearT=setTimeout(resetClear,3000); return; }
 
-    Object.keys(G.evs).forEach(k=>delete G.evs[k]); G.prog.length=0; G.fids.forEach(f=>{ if(!G.lock.includes(f)) G.funcs[f].length=0; }); SND.trash(); changed(); say("",ICO.drag(),"Programa vacío","Arrastrá bloques para empezar"); };
+    Object.keys(G.evs).forEach(k=>delete G.evs[k]); G.prog.length=0; G.act.slice().forEach(f=>{ if(G.lock.includes(f)) return; if(G.dyn&&!G.pre.includes(f)) dropSlot(f); else G.funcs[f].length=0; }); if(G.dyn) renderPalette(); SND.trash(); changed(); say("",ICO.drag(),"Programa vacío","Arrastrá bloques para empezar"); };
   
   
   
@@ -2044,7 +2137,7 @@ export function boot(hidden?: Record<string, number[]>) {
   
   function startChallenge(ch){ CH={ch,idx:0,acc:0,t0:null}; playLevel(); }
   
-  function playLevel(){ const m=CH.ch.levels[CH.idx]; PROGS[m.id]=[]; delete FUNCS[m.id]; delete NAMES[m.id]; delete PYCODE[m.id]; startPlay(m);
+  function playLevel(){ const m=CH.ch.levels[CH.idx]; PROGS[m.id]=[]; delete FUNCS[m.id]; delete FST[m.id]; delete NAMES[m.id]; delete PYCODE[m.id]; startPlay(m);
   
     CH.t0=performance.now(); clearInterval(chTick); chTick=setInterval(renderTimer,250); renderTimer(); }
   

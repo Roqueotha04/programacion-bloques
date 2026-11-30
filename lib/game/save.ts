@@ -36,5 +36,6 @@ export function freshSave() {
     faces: ["normal"],
     seen: ["A", "PA"], /* primer grupo de cada edición (PA: Python), para que no avise «nuevo» al entrar */
     codes: [],
+    toolbox: [], /* caja de funciones: [{id:"a"–"h", name, body}] con el cuerpo ya sin llamadas a otras funciones (juego normal) */
   };
 }
