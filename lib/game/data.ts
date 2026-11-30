@@ -430,22 +430,27 @@ export const KIDS_CHALLENGES=[
    {title:"La gran escalera",max:6,rows:["R..#...","##B#.#.","#....##","#.##.#.","#..#B..","#.###..","...#..E"],sol:"3(2(r) 2(d))"}]}
 ];
 /* ===== Portales y llaves (inicio) =====
-   PARTES 5 «Portales» y 6 «Llaves» de la edición chicos: solo existen ahí (kidsOnly: no se comparan con el juego normal en la regla
-   de cantidad; en el juego normal el 5 es Funciones y el 6 Mundos, que los chicos no tienen). Portales se abre al superar Repetir y
-   Llaves al superar Portales. Mapas: «O»/«U» portales (de a pares), «k»/«j»/«c» llaves (dorada, rosa, celeste) que abren «K»/«J»/«C»
+   PARTES 5 «Portales», 6 «Llaves» y 6.5 «Portales y llaves» de la edición chicos: solo existen ahí (kidsOnly: no se comparan con el juego
+   normal en la regla de cantidad; en el juego normal el 5 es Funciones y el 6 Mundos, que los chicos no tienen).
+   Portales se abre al superar Repetir y Llaves al superar Portales. En Llaves no hay portales. 6.5 es extra (Niveles avanzados, sin
+   desafío, no abre nada): se abre al superar Llaves y cada nivel necesita portales y llaves. Mapas: «O»/«U» portales (de a pares), «k»/«j»/«c» llaves (dorada, rosa, celeste) que abren «K»/«J»/«C»
    (ver engine.ts). No hay bloques nuevos: lo nuevo está en el mapa. Los 2 últimos niveles de cada parte usan repetir simple.
-   icon: ícono de la tarjeta del menú. tip = [título, ayuda] del cartel. Los ids (pt…, ll…, ge…, xpt, xll) no se renombran */
+   icon: ícono de la tarjeta del menú. tip = [título, ayuda] del cartel. Los ids (pt…, ll…, pl…, ge…, xpt, xll) no se renombran */
 export const KIDS_PARTS={
  parts:[
   {id:5,title:"Portales",sub:"entrás por uno y salís por el otro",c:"#06B6D4",l:"#CFF6FC",after:[],kidsOnly:true,icon:"portal"},
-  {id:6,title:"Llaves",sub:"cada llave abre la puerta de su color",c:"#F5B800",l:"#FFF3C4",after:[5],kidsOnly:true,icon:"key"}],
+  {id:6,title:"Llaves",sub:"cada llave abre la puerta de su color",c:"#F5B800",l:"#FFF3C4",after:[5],kidsOnly:true,icon:"key"},
+  {id:6.5,title:"Portales y llaves",sub:"viajá por los portales y abrí las puertas",c:"#E64C55",l:"#FFD9DB",after:[6],kidsOnly:true,extra:true,icon:"portal"}],
  groups:[
   {id:"PO",part:5,cls:1,tools:"",title:"Primeros portales",sub:"entrás por uno y salís por el otro",need:0,c:"#06B6D4",l:"#CFF6FC"},
   {id:"PB",part:5,cls:1,tools:"",title:"Portales y baterías",sub:"viajes más largos para juntar baterías",need:6,c:"#1EC48C",l:"#D2F6E8"},
   {id:"PR",part:5,cls:2,tools:"r",title:"Portales con repetir",sub:"el repetir sigue del otro lado",need:12,c:"#8B5CF6",l:"#EDE4FF"},
   {id:"LK",part:6,cls:1,tools:"",title:"Primeras llaves",sub:"la llave abre la puerta",need:0,c:"#F5B800",l:"#FFF3C4"},
   {id:"LC",part:6,cls:1,tools:"",title:"Llaves de colores",sub:"dorada, rosa y celeste",need:6,c:"#FF6FB5",l:"#FFDCEC"},
-  {id:"LX",part:6,cls:2,tools:"r",title:"Gran escape",sub:"llaves, portales y repetir",need:12,c:"#E64C55",l:"#FFD9DB"}],
+  {id:"LX",part:6,cls:2,tools:"r",title:"Llaves con repetir",sub:"la escalera pasa por las puertas",need:12,c:"#E64C55",l:"#FFD9DB"},
+  {id:"PL",part:6.5,cls:1,tools:"",title:"Llave y portal",sub:"la llave puede estar del otro lado",need:0,c:"#06B6D4",l:"#CFF6FC"},
+  {id:"PM",part:6.5,cls:1,tools:"",title:"Viajes con llaves",sub:"dos portales, dos llaves y baterías",need:4,c:"#F5B800",l:"#FFF3C4"},
+  {id:"PX",part:6.5,cls:2,tools:"r",title:"Gran escape",sub:"llaves, portales y repetir",need:8,c:"#E64C55",l:"#FFD9DB"}],
  missions:[
   /* Portales */
   {id:"pt1",grp:"PO",title:"Primer portal",rows:["R.##","#O##","####","O..E"],sol:"r d r r r",
@@ -479,7 +484,18 @@ export const KIDS_PARTS={
    tip:["Dos llaves y una batería","La batería está detrás de la puerta rosa"]},
   {id:"ll7",grp:"LX",title:"Escalera de llaves",max:6,rows:["Rk#####","#.K####","##.j###","###.J##","####..E"],sol:"4(r d) 2(r)",
    tip:["¡Usá repetir!","La escalera pasa por las llaves y las puertas: repetí el escalón"]},
-  {id:"ge2",grp:"LX",title:"Gran escape",max:7,rows:["R.#####","#..####","##.U###","#######","U.j.J.E"],sol:"2(r d) 7(r)",
+  /* Portales y llaves */
+  {id:"pl1",grp:"PL",title:"Llave y portal",rows:["Rk###","#O###","#####","O.###","#K.E#"],sol:"r d r d r r",
+   tip:["¡Portales y llaves juntos!","Agarrá la llave, entrá al portal y abrí la puerta del otro lado"]},
+  {id:"pl2",grp:"PL",title:"La llave del otro lado",rows:["R.O#..","##K#.k","##E#O#"],sol:"r r u r l d d d",
+   tip:["La llave está lejos","Cruzá el portal, buscá la llave y volvé por el mismo portal"]},
+  {id:"pl3",grp:"PM",title:"La batería del portal",rows:["Rk#B..","#O#.#K","###O#E"],sol:"r d u u r r d d",
+   tip:["Llave, portal y batería","Juntá la batería antes de abrir la puerta"]},
+  {id:"pl4",grp:"PM",title:"Dos portales, dos llaves",rows:["Rk#O.U","#.##K#","#O##j#","U#####",".J.E##"],sol:"r d d r d d u u r d r r r",
+   tip:["¡El viaje más largo!","La llave dorada abre el camino a la rosa: ¿en qué orden vas?"]},
+  {id:"pl5",grp:"PX",title:"Escalera de la llave",max:4,rows:["Rk##","#.O#","O###",".K##","#..#","##E#"],sol:"4(r d)",
+   tip:["¡Usá repetir!","La escalera sigue del otro lado del portal"]},
+  {id:"ge2",grp:"PX",title:"Gran escape",max:7,rows:["R.#####","#..####","##.U###","#######","U.j.J.E"],sol:"2(r d) 7(r)",
    tip:["¡El gran escape!","Escalera, portal, llave y puerta: usá repetir"]}],
  challenges:[
   {id:"xpt",part:5,cls:1,tools:"",title:"Desafío de portales",t3:150,t2:240,levels:[
@@ -489,7 +505,7 @@ export const KIDS_PARTS={
   {id:"xll",part:6,cls:1,tools:"",title:"Desafío de llaves",t3:150,t2:240,levels:[
    {title:"La llave del rincón",rows:["R.k","##.","EK."],sol:"r r d d l l"},
    {title:"La llave celeste",rows:["R.#c.","..#.#","C....","E####"],sol:"d r d r r u u d d l l l d"},
-   {title:"Todo junto",rows:["R.U#E","####K","U.#..","k...#"],sol:"r r d r r r u r u u"}]}]};
+   {title:"Ida y vuelta",rows:["R.#c.","k.#.#","#.K.C","####E"],sol:"d r d r r u u d d r d"}]}]};
 /* ===== Portales y llaves (fin) ===== */
 /* Repasos del mundo «Tu mundo» (juego normal): los niveles de portales y llaves salen de KIDS_PARTS (todavía sin cls/tools/strict) */
 function kidsLevel(id){ const m=KIDS_PARTS.missions.find(x=>x.id===id), g=m&&KIDS_PARTS.groups.find(x=>x.id===m.grp); return m&&{...m,cls:g.cls,tools:g.tools,strict:!!g.strict,adv:false,py:false}; }
@@ -502,7 +518,7 @@ function kidsLevel(id){ const m=KIDS_PARTS.missions.find(x=>x.id===id), g=m&&KID
 export const KIDS_WORLDS=[
  {id:1,theme:"seq",title:"Secuencia",sub:"el robot sigue tus órdenes, paso a paso",c:"#3B82F0",l:"#DCE9FF",parts:[1,2,3]},
  {id:2,theme:"opt",title:"Optimización",sub:"menos bloques con repetir",c:"#FF9A2E",l:"#FFE2C2",parts:[4]},
- {id:3,theme:"portal",title:"Portales",sub:"portales, llaves y puertas",c:"#06B6D4",l:"#CFF6FC",parts:[5,6]},
+ {id:3,theme:"portal",title:"Portales",sub:"portales, llaves y puertas",c:"#06B6D4",l:"#CFF6FC",parts:[5,6,6.5]},
  {id:4,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[],lock:true},
  {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#F5B800",l:"#FFF3C4",parts:[12,13,14],lock:true}];
 export const KIDS={missions:["a3","a4","b1","b2","b3","c1","h1","h2","h3","h4","h5","l1","l2","m1","m2","m3","w1","w2","d1","d2","d3","d4","f2","r2","r4","r5"],need:{B:4,C:10,H:0,F:8,R:10},extra:30};
@@ -517,7 +533,7 @@ export function applyKids(){
   keep(GROUPS,g=>MISSIONS.some(m=>m.grp===g.id));
   keep(PARTS,p=>p.studio||GROUPS.some(g=>g.part===p.id));
   keep(CHALLENGES,c=>PARTS.some(p=>p.id===c.part));
-  /* Portales y Llaves: las partes que solo existen en esta edición (van después de Repetir) */
+  /* Portales, Llaves y Portales y llaves: las partes que solo existen en esta edición (van después de Repetir) */
   const KP=KIDS_PARTS; PARTS.push(...KP.parts); GROUPS.push(...KP.groups);
   MISSIONS.push(...KP.missions.map(m=>{ const g=KP.groups.find(x=>x.id===m.grp); return Object.assign(m,{cls:g.cls,part:g.part,tools:g.tools,strict:!!g.strict,adv:false}); }));
   KP.challenges.forEach(ch=>{ ch.levels.forEach((m,j)=>Object.assign(m,{id:ch.id+"-"+(j+1),num:j+1,cls:ch.cls,part:ch.part,tools:ch.tools,strict:false,ch:ch.id})); CHALLENGES.push(ch); });
