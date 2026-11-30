@@ -1,6 +1,6 @@
 // @ts-nocheck
 /* Código extraído del juego original. No reescribir en React. */
-import { PARTS, GROUPS, MISSIONS, CHALLENGES, NORMAL_COUNT, ED } from "./data";
+import { PARTS, GROUPS, MISSIONS, CHALLENGES, NORMAL_COUNT, ED, EV_CAP0, EV_CAP, EV_CAP_MAX } from "./data";
 import { parsePy, pyWalk, pyLines, pyMissing } from "./python";
 
 export function timeStars(ch,sec){ return sec<=ch.t3?3:sec<=ch.t2?2:1; }
@@ -231,7 +231,7 @@ export function stripIf(list){ return list.flatMap(b=>b.t==="if"||b.t==="else"?s
    pila de acciones (hasta EVMAX). Se ponen donde se quiera en el espacio de trabajo, uno por tecla. No corren solos: tras Ir el alumno aprieta
    teclas (u d l r flechas, s espacio) y cada una hace TODA la pila de su evento, en orden. map.keys: teclas que ofrece el nivel.
    sol de un nivel: «r:r u:ur s:p» = tecla:acciones (una letra por acción: u d l r p b); play: teclas que ganan con esa sol (una letra por tecla) */
-export const EVMAX=3;
+export const EVMAX=1; /* cada evento hace UNA acción */
 export function parseEv(s){ return s.trim().split(/\s+/).filter(Boolean).map(x=>{ const [key,as]=x.split(":");
   return {t:"on",key,body:[...as].map(a=>{ const act=Object.keys(ACTS).find(k=>ACTS[k]===a); return act?{t:act}:{t:"move",dir:a}; })}; }); }
 /* acciones que hace una tecla (todos los eventos con esa tecla, en orden) */
@@ -307,6 +307,10 @@ export function selfTest(){
   const adv0=MISSIONS.find(m=>m.adv);
   if(adv0){ const p=shortest(adv0,startState(adv0)), flat=p&&p.map(([,,x])=>{ const k=Object.keys(ACTS).find(q=>ACTS[q]===x); return k?{t:k}:{t:"move",dir:x}; }), r=flat&&simulate(adv0,flat,{});
     res.push({id:"norec",title:"Ganar sin recursión no cuenta",ok:!!r&&r.k==="win"&&r.rec===false,info:"sim:"+(r?r.k:"-")+" rec:"+(r&&r.rec)}); }
+  /* robot de eventos: cada nivel de eventos tiene que poder resolverse con los lugares que el robot ya ganó al llegar a él */
+  if(ED.kind==="normal"){ const evs=MISSIONS.filter(m=>m.ev), bad=evs.filter((m,i)=>{ let cap=EV_CAP0; evs.slice(0,i).forEach(x=>{ const g=EV_CAP.find(([id])=>id===x.id); if(g) cap=Math.max(cap,g[1]); });
+      return parseEv(m.sol).length>Math.min(cap,m.evmax||cap); });
+    res.push({id:"evcap",title:"Robot de eventos: lugares suficientes en cada nivel",ok:!bad.length&&EV_CAP.every(([id,n])=>MISSIONS.some(m=>m.id===id)&&n<=EV_CAP_MAX),info:bad.length?"no alcanzan los lugares en: "+bad.map(m=>m.id).join(", "):`${evs.length} niveles, de ${EV_CAP0} a ${EV_CAP_MAX} lugares`}); }
   /* con 2 estrellas en todo lo anterior de la parte alcanza para abrir cada grupo */
   PARTS.forEach(p=>{ let before=0; GROUPS.filter(g=>g.part===p.id).forEach(g=>{ const ok=g.need<=before*2; res.push({id:g.id,title:"Grupo "+g.title,ok,info:`pide ${g.need}, máx ${before*3}`}); before+=MISSIONS.filter(m=>m.grp===g.id).length; }); });
   /* Python: errores en español con línea, bucle infinito que explota, def después de la llamada y la 3.ª estrella por líneas */

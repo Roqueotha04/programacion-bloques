@@ -5,6 +5,7 @@ import { boot } from "@/lib/game/boot";
 import { EditorScreen } from "./EditorScreen";
 import { MenuScreen } from "./MenuScreen";
 import { PlayScreen } from "./PlayScreen";
+import { RobotBenchScreen } from "./RobotBenchScreen";
 import { ShopScreen } from "./ShopScreen";
 import { Sky } from "./Sky";
 import { TopBar } from "./TopBar";
@@ -25,6 +26,7 @@ export function GameApp({ hidden }: { hidden?: Record<string, number[]> }) {
       <PlayScreen />
       <EditorScreen />
       <ShopScreen />
+      <RobotBenchScreen />
     </>
   );
 }
