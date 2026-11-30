@@ -29,6 +29,23 @@ export function portalExit(rows,r,c){ const ch=rows[r][c]; if(!PORTALS.includes(
   for(let i=0;i<rows.length;i++) for(let j=0;j<rows[i].length;j++) if(rows[i][j]===ch&&(i!==r||j!==c)) return [i,j];
   return null; }
 /* ===== Portales y llaves (fin) ===== */
+/* ===== Estudio de niveles («Tu mundo») =====
+   Chequeo de un mapa propio: un robot y una estrella, portales de a pares (2 por letra), cada puerta con su llave y camino hasta la estrella.
+   Devuelve {ok, issues, stats}: stats.len = camino más corto, tags = lo que usa el mapa y diff = dificultad 1 a 3 (largo y piezas) */
+export function studioCheck(rows){
+  const s=rows.join(""), cnt=ch=>s.split(ch).length-1, issues=[], PN={O:"azul",U:"naranja"}, KN={k:"dorada",j:"rosa",c:"celeste"};
+  if(cnt("R")!==1) issues.push(cnt("R")?"Hay más de un robot":"Falta el robot");
+  if(cnt("E")!==1) issues.push(cnt("E")?"Hay más de una estrella":"Falta la estrella");
+  for(const ch of PORTALS){ const n=cnt(ch); if(n===1) issues.push(`Al portal ${PN[ch]} le falta su pareja`); if(n>2) issues.push(`Hay más de dos portales ${PN[ch]}es`); }
+  for(const [d,k] of Object.entries(DOORS)){ if(cnt(d)&&!cnt(k)) issues.push(`La puerta ${KN[k]} no tiene su llave`); if(cnt(k)&&!cnt(d)) issues.push(`La llave ${KN[k]} no abre ninguna puerta`); }
+  let path=null;
+  if(!issues.length){ const map={rows,cls:0}; path=shortest(map,startState(map)); if(!path) issues.push("No hay camino hasta la estrella"); }
+  const colors=[..."XVYAM"].filter(ch=>cnt(ch)).length, pairs=[...PORTALS].filter(ch=>cnt(ch)===2).length, keys=[...Object.values(DOORS)].filter(ch=>cnt(ch)).length, bats=cnt("B");
+  const tags=[]; if(colors) tags.push("Colores"); if(pairs) tags.push("Portales"); if(keys) tags.push("Llaves"); if(bats) tags.push("Baterías");
+  const len=path?path.length:0, pts=len+5*pairs+4*keys+2*colors+bats;
+  return {ok:!issues.length,issues,stats:{len,tags,diff:pts<14?1:pts<28?2:3}};
+}
+/* ===== Estudio de niveles (fin) ===== */
 /* bloques de acción y su letra en las soluciones */
 export const ACTS={paint:"p",dance:"b",flip:"t",penon:"n",penoff:"f"};
 /* pinta la celda (r,c) si se puede (la estrella no se pinta). Pintar algo que no es rojo cuenta como «wrong», salvo en llegar pintando */
@@ -324,5 +341,12 @@ export function selfTest(){
   { const pm={rows:["RkK.O","####.","E..O."],cls:1,tools:""}, a=simulate(pm,parseSol("r r r r")), b=simulate({...pm,rows:["R.K.O","####.","E..O."]},parseSol("r r"));
     const okP=[...MISSIONS,...CHALLENGES.flatMap(c=>c.levels)].every(m=>[...PORTALS].every(ch=>{ const n=m.rows.join("").split(ch).length-1; return n===0||n===2; }));
     res.push({id:"portal",title:"Portales y llaves",ok:a.k==="end"&&a.S.r===2&&a.S.c===3&&a.S.keys.includes("k")&&b.k==="crash"&&b.why==="door"&&okP,info:`llave + puerta + portal → ${a.k} en ${a.S?a.S.r+","+a.S.c:"-"} · sin llave → ${b.k}${b.why?" ("+b.why+")":""} · portales de a pares: ${okP?"sí":"no"}`}); }
+  /* estudio de niveles: un mapa con de todo pasa; portal solo, puerta sin llave, llave sin puerta, sin robot y sin camino no */
+  { const big=["R.k..#..O.","##.#.#.#.#","B.X.V..K..","..#.#.#.#.","Y.A.M.O..E"], c=n=>studioCheck(n), good=c(big);
+    const bad=[["R.O.E"],["R.K.E"],["R.k.E"],["..O.E"],["R#E"]].map(c);
+    res.push({id:"studio",title:"Estudio de niveles: chequeo del mapa propio",ok:good.ok&&good.stats.len>0&&good.stats.tags.length===4&&bad.every(x=>!x.ok),info:`mapa con de todo: ${good.ok?"ok":good.issues.join(", ")} (${good.stats.len} pasos) · mal armados rechazados: ${bad.filter(x=>!x.ok).length}/5`}); }
+  /* «Tu mundo»: cada repaso tiene 6 niveles (5 en chicos) y no se repite ningún id de nivel */
+  { const want=ED.kind==="chicos"?5:6, rp=[12,13].map(id=>MISSIONS.filter(m=>m.part===id).length), ids=MISSIONS.map(m=>m.id);
+    res.push({id:"repaso",title:"Tu mundo: niveles de repaso",ok:rp.every(n=>n===want)&&new Set(ids).size===ids.length,info:`parte 12: ${rp[0]} · parte 13: ${rp[1]} (se esperan ${want}) · ids repetidos: ${ids.length-new Set(ids).size}`}); }
   return res;
 }

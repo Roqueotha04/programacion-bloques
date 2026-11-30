@@ -7,7 +7,7 @@ import {
   ACTS, DIRS, MAXSTEPS, MAXACT, countProgram, hasCall, parseSol, cellColor, cellsOf, sense, pickWorlds, worldMap, countB, countBlocks, find,
   fmtTime, goalLeft, goalMet, groupState, hasE, hasRepeat, hasRepeatAll, limitFor, maxStars, optFor, starsAdv, starsPy,
   chOf, gateTxt, partDone, partName, selfTest, shortest, starsFor, startState, timeStars,
-  tryAct, tryMove, walk, EVMAX, DOORS, MULTI, multiCells,
+  tryAct, tryMove, walk, EVMAX, DOORS, MULTI, multiCells, studioCheck,
 } from "./engine";
 import { parsePy, pyWalk, pyLines, pyMissing, PY_REQ_TIP, blocksToPy, pyHTML, pyExprText, pyCondText } from "./python";
 import { freshSave, isKids, isProfe, isPython, saveKey } from "./save";
@@ -48,6 +48,8 @@ export function boot(hidden?: Record<string, number[]>) {
   if(!Array.isArray(SAVE.faces)) SAVE.faces=["normal"];
   else if(!SAVE.faces.includes("normal")) SAVE.faces.unshift("normal");
   if(!Array.isArray(SAVE.codes)) SAVE.codes=[];
+  if(!Array.isArray(SAVE.studio)) SAVE.studio=[]; /* niveles propios de «Tu mundo» */
+  SAVE.studio=SAVE.studio.filter(l=>l&&Array.isArray(l.rows)&&l.rows.length&&typeof l.rows[0]==="string").slice(0,5);
   if(!SAVE.robot||!Array.isArray(SAVE.robot.ev)) SAVE.robot={ev:[]}; /* robot de eventos */
   SAVE.robot.ev=SAVE.robot.ev.slice(0,EV_CAP_MAX).map(x=>x&&typeof x==="object"&&Array.isArray(x.body)?{key:x.key||null,body:x.body.slice(0,1)}:null).filter(Boolean);
   const evCap=()=>PROFE?EV_CAP_MAX:evCapOf(SAVE.stars); /* lugares del robot (?profe: todos) */
@@ -451,22 +453,25 @@ export function boot(hidden?: Record<string, number[]>) {
   
   let SCREEN="menu";
   
-  function show(id){ SCREEN=id; document.body.dataset.scr=id; const WW=typeof WORLD==="number"?WORLDS.find(w=>w.id===WORLD):null; document.body.dataset.world=(id==="menu"||id==="game")&&WW?WW.theme:""; ["menu","game","editor","shop","rbench"].forEach(x=>$(x).classList.toggle("hidden",x!==id)); scrollTo(0,0);
-  
+  function show(id){ SCREEN=id; document.body.dataset.scr=id; const WW=typeof WORLD==="number"?WORLDS.find(w=>w.id===WORLD):null; document.body.dataset.world=(id==="menu"||id==="game")&&WW?WW.theme:""; ["menu","game","editor","studio","shop","rbench"].forEach(x=>$(x).classList.toggle("hidden",x!==id)); scrollTo(0,0);
+
     if(id!=="game"&&CH) endChallenge(); /* salir del juego cancela el desafío en curso */
-  
-    const inCh=id==="game"&&!!(G&&G.map.ch);
+
+    const inCh=id==="game"&&!!(G&&G.map.ch), inSt=id==="game"&&!!(G&&G.map.studio);
   
     const inW=id==="menu"&&!!WORLD; if(inW){ if(WW) setTop(WORLD,"Mundo "+WORLD+" · "+WW.title); else setTop(ICO.pencil(),"Mapa propio"); }
     $("backBtn").classList.toggle("hidden",id==="menu"&&!WORLD); $("codeBtn").classList.toggle("hidden",id!=="menu"); $("logo").classList.toggle("hidden",id!=="menu"||inW);
   
-    $("tTitle").classList.toggle("hidden",id==="menu"&&!inW); $("tStars").classList.toggle("hidden",id!=="game"||inCh); $("tTimer").classList.toggle("hidden",!inCh); }
+    $("tTitle").classList.toggle("hidden",id==="menu"&&!inW); $("tStars").classList.toggle("hidden",id!=="game"||inCh||inSt); $("tTimer").classList.toggle("hidden",!inCh); }
   
   function setTop(num,name){ $("tNum").innerHTML=num; $("tName").textContent=name; }
   
-  function renderTopStars(){ const k=G&&G.map.id!=="custom"?(SAVE.stars[G.map.id]||0):0; $("tStars").innerHTML=starRow(k,"rgba(255,255,255,.45)",G?maxStars(G.map):3); }
+  function renderTopStars(){ const k=G&&G.map.id!=="custom"&&!G.map.studio?(SAVE.stars[G.map.id]||0):0; $("tStars").innerHTML=starRow(k,"rgba(255,255,255,.45)",G?maxStars(G.map):3); }
   
-  $("backBtn").onclick=()=>{ if(SCREEN==="rbench") return benchBack(); if(SCREEN==="game") stopRun(); else if(SCREEN==="menu") WORLD=null; renderMenu(); show("menu"); };
+  $("backBtn").onclick=()=>{ if(SCREEN==="rbench") return benchBack();
+    if(SCREEN==="studio"){ WORLD=worldOf(14); renderMenu(); return show("menu"); } /* del estudio a la página de «Tu mundo» */
+    if(SCREEN==="game"&&G.map.studio){ const i=G.map.studio-1; stopRun(); return openStudio(i); } /* de probar un nivel al estudio */
+    if(SCREEN==="game") stopRun(); else if(SCREEN==="menu") WORLD=null; renderMenu(); show("menu"); };
   
   $("wallet").onclick=()=>openShop();
   
@@ -493,6 +498,12 @@ export function boot(hidden?: Record<string, number[]>) {
 
     /* una card por parte; cada grupo de niveles se abre por separado */
     const partHTML=P=>{
+      if(P.studio){ /* «Tu mundo»: no hay niveles, la card abre el estudio y debajo van los niveles propios */
+        const L=SAVE.studio||[];
+        return `<section class="grp" style="--gc:${P.c};--gl:${P.l}"><div class="grph"><span class="gdot">${partIco(P)}</span><div><h3>${P.title}</h3><span class="gsub">${P.sub}</span></div>`+
+          (P.hidden?`<span class="profe poff">Oculta para alumnos</span>`:"")+`<span class="gprog">${starIco(true)} ${L.filter(x=>x.done).length} / ${ST_MAX} ganados</span></div><div class="cards">`+
+          `<button class="card make" id="studioBtn" style="--i:0"><span class="plus">${ICO.pencil()}</span><h3>${L.length?"Abrir mi estudio":"Crear mi primer nivel"}</h3></button>`+
+          L.map((l,k)=>`<button class="card${l.done?" s3":""}" data-st="${k}" style="--i:${k+1};--gc:${P.c};--gl:${P.l}"><span class="num">${k+1}</span>${miniMap(l.rows)}<h3>${escH(l.name)}</h3>${l.done?`<div class="stars">${starIco(true)}</div>`:""}</button>`).join("")+`</div></section>`; }
       const sts=GS.filter(s=>s.g.part===P.id), ms=MISSIONS.filter(m=>m.part===P.id), got=ms.reduce((a,m)=>a+(SAVE.stars[m.id]||0),0);
       let o=`<section class="grp" style="--gc:${P.c};--gl:${P.l}"><div class="grph">`+
         `<span class="gdot">${partIco(P)}</span><div><h3>Parte ${P.id} · ${P.title}</h3><span class="gsub">${P.sub}</span></div>`+(P.extra&&ms.length&&ms.every(m=>(SAVE.stars[m.id]||0)>=maxStars(m))?`<span class="plat">${starIco(true)}Platino</span>`:"")+
@@ -625,6 +636,11 @@ export function boot(hidden?: Record<string, number[]>) {
         `<g class="wportal"><ellipse cx="${ax}" cy="${ay}" rx="21" ry="11" fill="#57E1FF" stroke="#0E7490" stroke-width="3"/><ellipse cx="${bx}" cy="${by}" rx="21" ry="11" fill="#57E1FF" stroke="#0E7490" stroke-width="3"/></g>`+
         bot(0,0)+star(3,1)+
         `<g class="wfloat d0"><circle cx="252" cy="44" r="13" fill="none" stroke="#F5B800" stroke-width="6"/><path d="M265 44 H300 M292 44 v11 M282 44 v8" fill="none" stroke="#F5B800" stroke-width="6" stroke-linecap="round"/></g>`; }
+    else if(W.theme==="studio"){ /* tu mundo: un camino y las piezas para armar niveles */
+      h=floor([[0,0],[1,0],[1,1],[2,1],[2,2,...GOAL],[3,2]])+bot(0,0)+star(2,2)+
+        chip(236,16,44,44,"#F5B800",`<path d="M258 28v20M248 38h20" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,"d0")+
+        chip(272,70,44,44,"#2FB0F0",`<circle cx="294" cy="92" r="12" fill="#fff" opacity=".9"/><circle cx="294" cy="92" r="5" fill="#2FB0F0"/>`,"d1")+
+        chip(232,118,44,44,"#FF6FB5",`<circle cx="249" cy="140" r="8" fill="#fff"/><path d="M257 140h12M265 140v7" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,"d2"); }
     else { /* eventos: cada tecla, una acción */
       h=floor([[0,0],[1,0],[1,1],[2,1,...GOAL]])+bot(0,0)+star(2,1)+
         [[0,0,-90],[-1,1,180],[0,1,90],[1,1,0]].map(([dx,dy,r],i)=>{ const x=268+dx*38, y=22+dy*38;
@@ -787,7 +803,11 @@ export function boot(hidden?: Record<string, number[]>) {
     const c=e.target.closest(".card"); if(!c) return;
   
     if(c.id==="makeBtn") return openEditor();
-  
+
+    if(c.id==="studioBtn") return openStudio();
+
+    if(c.dataset.st!=null) return openStudio(+c.dataset.st);
+
     if(c.classList.contains("locked")){ if(c.dataset.code) return askCode(+c.dataset.code);
       bumpEl(c,"no"); SND.nope(); return toast(ICO.lock("#FFC21A"),c.dataset.why); }
   
@@ -799,21 +819,23 @@ export function boot(hidden?: Record<string, number[]>) {
   
   /* ================= tablero ================= */
   
+  /* dibujo y clases de una celda según su letra (los usa buildBoard y el estudio de niveles) */
+  function cellInner(ch,withRobot){ return ch==="#"?rockSVG():ch==="E"?goalSVG():ch==="B"?batSVG():PCOL[ch]?portalSVG(ch):KCOL[ch]?keySVG(ch):DOORS[ch]?doorSVG(ch):(ch==="R"&&!withRobot)?`<svg class="rsvg" viewBox="-50 -50 100 100" data-look="r">${robotSVG()}</svg>`:""; }
+  function cellKind(ch){ return ch==="X"?" red":ch==="V"?" green":MULTI.includes(ch)?" multi mc-"+ch:PCOL[ch]?" portalc po-"+ch:DOORS[ch]?" doorc":""; }
+
   function buildBoard(holder,rows,withRobot,availW,availH,intro){
-  
+
     const n=rows.length, m=rows[0].length;
-  
+
     const cs=Math.max(20,Math.min(80,Math.floor(Math.min((availW-6)/m,(availH-6)/n))-3));
-  
+
     holder.style.setProperty("--cs",cs+"px");
-  
+
     let h=`<div class="cells${intro?" intro":""}" style="grid-template-columns:repeat(${m},var(--cs))">`;
-  
+
     for(let r=0;r<n;r++) for(let c=0;c<m;c++){ const ch=rows[r][c];
-  
-      const inner=ch==="#"?rockSVG():ch==="E"?goalSVG():ch==="B"?batSVG():PCOL[ch]?portalSVG(ch):KCOL[ch]?keySVG(ch):DOORS[ch]?doorSVG(ch):(ch==="R"&&!withRobot)?`<svg class="rsvg" viewBox="-50 -50 100 100" data-look="r">${robotSVG()}</svg>`:"";
-  
-      h+=`<div class="cell${(r+c)%2?" alt":""}${ch==="X"?" red":ch==="V"?" green":MULTI.includes(ch)?" multi mc-"+ch:PCOL[ch]?" portalc po-"+ch:DOORS[ch]?" doorc":""}" data-r="${r}" data-c="${c}" style="--i:${r+c}">${inner}</div>`; }
+
+      h+=`<div class="cell${(r+c)%2?" alt":""}${cellKind(ch)}" data-r="${r}" data-c="${c}" style="--i:${r+c}">${cellInner(ch,withRobot)}</div>`; }
   
     if(withRobot) h+=`<div class="robot noanim${intro?" drop":""}" id="bot" data-look="r"><div class="shadow"></div><div class="bob"><svg viewBox="-50 -50 100 100">${robotSVG()}</svg></div><span class="penmark">${ICO.brush()}</span><span class="keymark"></span></div>`;
   
@@ -2033,8 +2055,10 @@ export function boot(hidden?: Record<string, number[]>) {
     if(res.k==="boom") return explode();
     if(res.k==="win"&&G.map.ch) return chLevelWin(res);
   
+    if(res.k==="win"&&G.map.studio) return studioWin();
+
     if(res.k==="win"){
-  
+
       /* Python: estrellas por lo que pide el nivel (req) y la meta de líneas */
       const miss=G.py?pyMissing(G.pyAst,G.map.req):null;
       const count=G.py?pyLines(G.code):used(), usedRep=G.map.cls===3?hasCall(G.prog):hasRepeat(G.prog), k=G.py?starsPy(G.map,{lines:count,req:!miss}):G.map.ev?starsAdv(G.map,{count,rep:false,acts:res.acts,opt:G.pathLen}):G.map.adv?starsAdv(G.map,{count,rep:hasRepeatAll(G.prog,G.funcs),acts:res.acts,opt:G.pathLen}):starsFor(G.map,count,usedRep,G.opt,G.hint,G.S.wrong);
@@ -2228,6 +2252,8 @@ export function boot(hidden?: Record<string, number[]>) {
   
     if(CH&&e.target.closest("[data-chdone]")) return chDone();
   
+    if(G&&G.map.studio&&e.target.closest("[data-stback]")){ const i=G.map.studio-1; stopRun(); return openStudio(i); }
+
     const b=e.target.closest("[data-next]"); if(!b) return;
   
     const m=MISSIONS.find(x=>x.id===b.dataset.next); stopRun(); startPlay(m); });
@@ -2345,12 +2371,117 @@ export function boot(hidden?: Record<string, number[]>) {
     if(!shortest(map,startState(map))) return say("err",rockSVG(),"No hay camino","Sacá alguna caja","","edMsg");
   
     SAVE.custom=map; persist(); PROGS.custom=[]; delete PYCODE.custom; startPlay(map); };
-  
-  
-  
+
+
+
+  /* ================= estudio de niveles («Tu mundo») =================
+     Hasta ST_MAX niveles propios (SAVE.studio: {name, rows, done, blocks}), solo en este navegador. Se pintan arrastrando sobre el tablero,
+     con todas las piezas del motor; el panel de la derecha chequea el mapa en vivo (studioCheck) y «Probar» lo juega con todos los bloques.
+     Un nivel queda ganado (sello) al resolverlo su autor; si cambia el mapa, vuelve a quedar sin ganar. */
+  const ST_MAX=5, ST_CAP=8; /* ST_CAP: baterías y casillas de color juntas (cada una multiplica los estados que revisa shortest) */
+  const ST_NAME={R:"Robot",E:"Estrella","#":"Caja",B:"Batería",X:"Roja",V:"Verde",Y:"Amarilla",A:"Azul",M:"Marrón",O:"Portal azul",U:"Portal naranja",k:"Llave dorada",K:"Puerta dorada",j:"Llave rosa",J:"Puerta rosa",c:"Llave celeste",C:"Puerta celeste",".":"Borrar"};
+  const ST_ART={R:()=>`<svg viewBox="-50 -50 100 100" data-look="r">${robotSVG()}</svg>`,E:goalSVG,"#":rockSVG,B:batSVG,O:()=>portalSVG("O"),U:()=>portalSVG("U"),
+    k:()=>keySVG("k"),j:()=>keySVG("j"),c:()=>keySVG("c"),K:()=>doorSVG("K"),J:()=>doorSVG("J"),C:()=>doorSVG("C"),".":()=>ICO.eraser()};
+  const stSwatch=ch=>`<span class="mini stsw" style="--ms:30px;grid-template-columns:30px"><i class="${ch}"></i></span>`;
+  /* chicos y Python no tienen las celdas amarilla, azul y marrón (la voltereta es de los condicionales del juego normal) */
+  const stGroups=()=>[["Personaje",["R","E"]],["Terreno",["#","B"]],["Colores",ED.kind==="normal"?["X","V","Y","A","M"]:["X","V"]],["Portales",["O","U"]],["Llaves y puertas",["k","K","j","J","c","C"]]];
+  const stTools=()=>PY_ED?"rfvwipb":ED.kind==="chicos"?"rnpb":"rnpbtief"; /* bloques disponibles al probar: todos los de la edición */
+  const stSizes=()=>ED.kind==="chicos"?[5,6,7,8]:[6,7,8,9,10];
+  const stBtn=ch=>`<button class="sttool" data-t="${ch}" aria-pressed="false" title="${ST_NAME[ch]}">${ST_ART[ch]?ST_ART[ch]():stSwatch(ch)}<span>${ST_NAME[ch]}</span></button>`;
+  let ST=null; const ST_PLAYED={};
+  const stBlank=s=>[...Array(s)].map(()=>Array(s).fill("."));
+  const stRows=()=>ST.grid.map(r=>r.join(""));
+
+  function openStudio(sel){
+    if(!Array.isArray(SAVE.studio)) SAVE.studio=[];
+    $("stPal").innerHTML=stGroups().map(([g,ids])=>`<div class="stgrp"><h4>${g}</h4><div class="sttools">${ids.map(stBtn).join("")}</div></div>`).join("")+`<div class="stgrp"><div class="sttools">${stBtn(".")}</div></div>`;
+    const tool=ST?ST.tool:"#"; ST=null; stLoad(sel==null?0:Math.min(sel,SAVE.studio.length),tool);
+    show("studio"); setTop(ICO.pencil(),"Mi estudio"); stDraw();
+  }
+  function stLoad(i,tool){
+    const L=SAVE.studio[i], sizes=stSizes();
+    ST={i,tool:tool||(ST&&ST.tool)||"#",name:L?L.name:`Mi nivel ${i+1}`,grid:L?L.rows.map(r=>r.split("")):stBlank(ED.kind==="chicos"?6:8),undo:[],redo:[],stroke:null,snap:null};
+    $("stName").value=ST.name; $("stSize").innerHTML=sizes.map(s=>`<button data-s="${s}" aria-pressed="false">${s}×${s}</button>`).join("");
+    document.querySelectorAll("#stPal .sttool").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===ST.tool));
+    if(L&&!sizes.includes(ST.grid.length)) $("stSize").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"));
+    stDraw();
+  }
+  /* guarda el nivel que se está editando; si el mapa cambió respecto del que se ganó, pierde el sello */
+  function stSave(){ if(!ST) return; const rows=stRows(), prev=SAVE.studio[ST.i], same=!!prev&&prev.rows.join("|")===rows.join("|");
+    SAVE.studio[ST.i]={name:ST.name,rows,done:same&&!!prev.done,blocks:same&&prev.done?prev.blocks:0}; persist(); }
+  function stDraw(){
+    if(!ST) return;
+    const wrap=$("stWrap"), w=Math.max(260,Math.min(720,wrap.clientWidth-26)), h=Math.max(300,innerHeight-250);
+    buildBoard($("stBoard"),stRows(),false,w,h);
+    $("stSize").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.s===ST.grid.length));
+    $("stUndo").disabled=!ST.undo.length; $("stRedo").disabled=!ST.redo.length;
+    stSlots(); stRefresh();
+  }
+  function stSlots(){ let h=""; const n=SAVE.studio.length;
+    for(let i=0;i<ST_MAX;i++){ const L=SAVE.studio[i], on=ST.i===i;
+      h+=L?`<div class="stslot${on?" on":""}${L.done?" done":""}" data-i="${i}" role="button" tabindex="0">${L.done?`<span class="stseal" title="Lo resolviste">${starIco(true)}</span>`:""}${miniMap(L.rows,8)}<b>${escH(L.name)}</b><button class="stx" data-del="${i}" aria-label="Borrar nivel ${i+1}">×</button></div>`
+        :`<div class="stslot empty${i===n?"":" far"}${on?" on":""}" data-i="${i}" role="button" tabindex="${i===n?0:-1}"><span class="plus">+</span><b>Nivel ${i+1}</b></div>`; }
+    $("stSlots").innerHTML=h; }
+  /* panel «Tu nivel»: chequeo en vivo y datos del mapa */
+  function stRefresh(){
+    const rows=stRows(), c=studioCheck(rows), s=rows.join(""), one=ch=>s.split(ch).length===2, L=SAVE.studio[ST.i];
+    const lines=[[one("R"),"Tiene robot"],[one("E"),"Tiene estrella"]].concat(c.issues.filter(x=>!/robot|estrella/i.test(x)&&x!=="No hay camino hasta la estrella").map(x=>[false,x]),[[c.ok,"Se puede ganar"]]);
+    $("stCheck").innerHTML=lines.map(([ok,t])=>`<div class="stck ${ok?"ok":"no"}"><i>${ok?"✔":"✘"}</i><span>${t}</span></div>`).join("");
+    const st=c.stats; $("stStats").innerHTML=c.ok?`<div class="stlen">Camino más corto: <b>${st.len}</b> pasos</div><div class="stdiff"><span>${["Fácil","Medio","Difícil"][st.diff-1]}</span>${[1,2,3].map(k=>starIco(k<=st.diff,"#3A4C85")).join("")}</div>`+(st.tags.length?`<div class="sttags">${st.tags.map(t=>`<span>${t}</span>`).join("")}</div>`:""):"";
+    $("stPlay").disabled=!c.ok;
+    $("stNote").innerHTML=L&&L.done?`${ICO.star()}<span>¡Ya lo resolviste con <b>${L.blocks}</b> ${PY_ED?"líneas":"bloques"}! ¿Se puede con menos?</span>`:c.ok?"Probalo: tenés que llegar a la estrella vos mismo.":"Cuando el chequeo esté completo podés probarlo."; }
+  /* celda sola: no se redibuja todo el tablero mientras se pinta */
+  function stCell(r,c){ const el=$("stBoard").querySelector(`.cell[data-r="${r}"][data-c="${c}"]`), ch=ST.grid[r][c]; if(!el) return;
+    el.className="cell"+((r+c)%2?" alt":"")+cellKind(ch)+" stpop"; el.innerHTML=cellInner(ch,false); setTimeout(()=>el.classList.remove("stpop"),260); }
+  function stWarn(msg){ if(ST.stroke&&ST.stroke.warned) return; if(ST.stroke) ST.stroke.warned=true; SND.nope(); toast(ICO.lock("#FFC21A"),msg); }
+  function stHit(el){
+    const r=+el.dataset.r, c=+el.dataset.c, cur=ST.grid[r][c], S=ST.stroke; if(S.erase===null) S.erase=ST.tool!=="."&&cur===ST.tool; /* tocar una pieza ya puesta con la misma herramienta la borra */
+    const nv=S.erase?".":ST.tool; if(cur===nv) return;
+    if("REkjc".includes(nv)){ /* una sola: se mueve */
+      ST.grid.forEach((row,i)=>row.forEach((v,j)=>{ if(v===nv){ row[j]="."; stCell(i,j); } })); }
+    else if(nv==="O"||nv==="U"){ if(ST.grid.flat().filter(v=>v===nv).length>=2) return stWarn(`Ya pusiste los dos ${ST_NAME[nv].toLowerCase()}es: los portales van de a pares`); }
+    if("BXVYAM".includes(nv)&&!"BXVYAM".includes(cur)&&ST.grid.flat().filter(v=>"BXVYAM".includes(v)).length>=ST_CAP) return stWarn(`Máximo ${ST_CAP} entre baterías y casillas de color`);
+    ST.grid[r][c]=nv; stCell(r,c); S.changed=true; SND.add(); }
+  const stAt=e=>{ const el=document.elementFromPoint(e.clientX,e.clientY); return el&&el.closest?el.closest("#stBoard .cell"):null; };
+  function stEnd(){ if(!ST||!ST.stroke) return; const S=ST.stroke; ST.stroke=null;
+    if(S.changed){ ST.undo.push(ST.snap); if(ST.undo.length>60) ST.undo.shift(); ST.redo=[]; stSave(); $("stUndo").disabled=false; $("stRedo").disabled=true; stSlots(); stRefresh(); } }
+  $("stBoard").addEventListener("pointerdown",e=>{ if(!ST||e.button!==0) return; const el=stAt(e); if(!el) return; e.preventDefault();
+    try{ $("stBoard").setPointerCapture(e.pointerId); }catch(x){}
+    ST.stroke={erase:null,changed:false,warned:false}; ST.snap=ST.grid.map(r=>r.slice()); stHit(el); });
+  $("stBoard").addEventListener("pointermove",e=>{ if(!ST||!ST.stroke) return; const el=stAt(e); if(el) stHit(el); });
+  ["pointerup","pointercancel","lostpointercapture"].forEach(t=>$("stBoard").addEventListener(t,stEnd));
+  $("stUndo").onclick=()=>{ if(ST&&ST.undo.length){ const cur=ST.grid.map(r=>r.slice()); ST.redo.push(cur); ST.grid=ST.undo.pop(); stSave(); SND.pick(); stDraw(); } };
+  $("stRedo").onclick=()=>{ if(ST&&ST.redo.length){ const cur=ST.grid.map(r=>r.slice()); ST.undo.push(cur); ST.grid=ST.redo.pop(); stSave(); SND.pick(); stDraw(); } };
+  $("stClear").onclick=()=>{ if(!ST) return; ST.undo.push(ST.grid.map(r=>r.slice())); ST.redo=[]; ST.grid=stBlank(ST.grid.length); stSave(); SND.trash&&SND.trash(); stDraw(); };
+  $("stSize").onclick=e=>{ const b=e.target.closest("button"); if(!b||!ST) return; const s=+b.dataset.s, old=ST.grid;
+    ST.grid=stBlank(s).map((row,r)=>row.map((v,c)=>(old[r]&&old[r][c])||v)); ST.undo=[]; ST.redo=[]; stSave(); SND.pick(); stDraw(); };
+  $("stPal").onclick=e=>{ const b=e.target.closest(".sttool"); if(!b||!ST) return; ST.tool=b.dataset.t; SND.pick();
+    document.querySelectorAll("#stPal .sttool").forEach(x=>x.setAttribute("aria-pressed",x===b)); };
+  $("stName").oninput=()=>{ if(!ST) return; ST.name=$("stName").value.trim().slice(0,24)||`Mi nivel ${ST.i+1}`; if(SAVE.studio[ST.i]){ SAVE.studio[ST.i].name=ST.name; persist(); stSlots(); } };
+  /* casilleros de arriba: elegir, crear (el primero vacío) y borrar con doble toque */
+  $("stSlots").onclick=e=>{
+    const x=e.target.closest("[data-del]");
+    if(x){ e.stopPropagation(); const i=+x.dataset.del;
+      if(!x.classList.contains("arm")){ x.classList.add("arm"); x.textContent="¿Borrar?"; SND.nope(); setTimeout(()=>{ if(x.isConnected){ x.classList.remove("arm"); x.textContent="×"; } },2500); return; }
+      SAVE.studio.splice(i,1); persist(); SND.trash&&SND.trash(); return stLoad(Math.min(ST.i>i?ST.i-1:ST.i,SAVE.studio.length)); }
+    const s=e.target.closest(".stslot"); if(!s) return; const i=+s.dataset.i;
+    if(i>SAVE.studio.length) return; SND.pick(); stLoad(i); };
+  /* probar: el mapa se juega con todos los bloques de la edición; al ganar, el nivel recibe el sello (studioWin) */
+  $("stPlay").onclick=()=>{ if(!ST) return; const rows=stRows(); if(!studioCheck(rows).ok) return SND.nope(); stSave();
+    const id="studio-"+(ST.i+1), map={id,studio:ST.i+1,cls:0,title:ST.name,rows,tools:stTools(),py:PY_ED};
+    if(ST_PLAYED[id]!==rows.join("|")){ ST_PLAYED[id]=rows.join("|"); PROGS[id]=[]; delete FUNCS[id]; delete NAMES[id]; delete PYCODE[id]; } /* mapa nuevo: programa vacío */
+    startPlay(map); };
+  function studioWin(){
+    const L=SAVE.studio[G.map.studio-1], count=G.py?pyLines(G.code):used();
+    if(L){ L.done=true; L.blocks=L.blocks?Math.min(L.blocks,count):count; persist(); }
+    say("ok",ICO.star(),"¡Tu nivel se puede ganar!",`Lo resolviste con <b>${count}</b> ${G.py?"líneas":"bloques"} · ¿Se puede con menos?`,`<button class="nextbtn" data-stback="1">Volver al estudio${ICO.next()}</button>`);
+    celebrate(0); }
+
+
+
   addEventListener("resize",()=>{ clearTimeout(window._rz); window._rz=setTimeout(()=>{
-  
-    if(SCREEN==="game"&&G&&!G.busy) drawBoard(true); else if(SCREEN==="editor") drawEditor(); },200); });
+
+    if(SCREEN==="game"&&G&&!G.busy) drawBoard(true); else if(SCREEN==="editor") drawEditor(); else if(SCREEN==="studio") stDraw(); },200); });
   
   
   

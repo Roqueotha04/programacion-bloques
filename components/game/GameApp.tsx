@@ -7,6 +7,7 @@ import { MenuScreen } from "./MenuScreen";
 import { PlayScreen } from "./PlayScreen";
 import { RobotBenchScreen } from "./RobotBenchScreen";
 import { ShopScreen } from "./ShopScreen";
+import { StudioScreen } from "./StudioScreen";
 import { Sky } from "./Sky";
 import { TopBar } from "./TopBar";
 
@@ -25,6 +26,7 @@ export function GameApp({ hidden }: { hidden?: Record<string, number[]> }) {
       <MenuScreen />
       <PlayScreen />
       <EditorScreen />
+      <StudioScreen />
       <ShopScreen />
       <RobotBenchScreen />
     </>
