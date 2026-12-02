@@ -18,6 +18,7 @@ export function MenuScreen() {
           <div className="herobtns">
             <button className="shopbtn" id="shopBtn" />
             <button className="mapbtn" id="mapBtn" />
+            <button className="mapbtn hidden" id="tbMenuBtn" title="Tus funciones guardadas" />
             <span className="total" id="total" />
             <button
               className="resetbtn"

@@ -38,5 +38,6 @@ export function freshSave() {
     codes: [],
     studio: [], /* «Tu mundo»: hasta 5 niveles propios {name, rows, done, blocks}; solo en este navegador */
     robot: { ev: [] }, /* robot de eventos: un lugar por posición, null o {key, body}; persiste entre niveles */
+    toolbox: [], /* caja de funciones (edición Python): [{id:"a"–"h", name, body}] con el cuerpo en bloques, ya sin llamadas */
   };
 }

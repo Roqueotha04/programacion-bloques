@@ -104,6 +104,7 @@ export function cellColor(map,S){ const ch=map.rows[S.r][S.c]; return ch==="X"&&
 export function sense(map,S,c){
   if(c==="x"||c==="v") return cellColor(map,S)===c;
   if(c==="e") return map.rows[S.r][S.c]==="E"; /* Python: en_estrella() */
+  if(c.length===1&&MULTI.includes(c)) return map.rows[S.r][S.c]===c; /* Python: color_celda == "amarilla" / "azul" / "marrón" */
   const d=DIRS[c[1]]; if(!d) return false;
   const r=S.r+d[0], k=S.c+d[1], wall=r<0||k<0||r>=map.rows.length||k>=map.rows[0].length||map.rows[r][k]==="#"||(DOORS[map.rows[r][k]]&&!(S.keys||[]).includes(DOORS[map.rows[r][k]]));
   return c[0]==="n"?!wall:!!wall; } /* siempre true/false (con las puertas, wall podía ser undefined y el «si no» de Mundos no corría) */
@@ -313,10 +314,15 @@ export function selfTest(){
     return {id:m.id,title:m.title,ok,info:`sim:${sim.k} bfs:${path?path.length:"-"} bloques:${cnt}/${lim}${m.cls===1&&!m.need?" seguidos:"+run:""}${cond?" sin si: "+noIf().k:""}${m.worlds?" "+worldsCheck(m).info:""}`}; }
   /* Python: la solución se lee sin errores, gana por el camino más corto, entra en la meta de líneas y usa lo que pide el nivel (3 estrellas).
      El código de arranque (pre) no puede ganar solo */
-  function pyCheck(m){ const r=parsePy(m.sol), path=shortest(m,startState(m)), sim=r.ok?simulate(m,r.prog):{k:"pyerr",ln:r.ln,msg:r.msg};
-    const lines=pyLines(m.sol), miss=r.ok?pyMissing(r.prog,m.req):"?", pre=m.pre!=null?parsePy(m.pre):null, preWin=!!(pre&&pre.ok&&simulate(m,pre.prog).k==="win");
-    const ok=r.ok&&hasE(m)&&sim.k==="win"&&!!path&&sim.acts===path.length&&(m.goal==null||lines<=m.goal)&&!miss&&!preWin;
-    return {id:m.id,title:m.title,ok,info:`sim:${sim.k}${sim.k==="pyerr"?" (línea "+sim.ln+": "+sim.msg+")":""} acciones:${sim.acts??"-"} bfs:${path?path.length:"-"} líneas:${lines}${m.goal!=null?"/"+m.goal:""}${miss?" falta:"+miss:""}${preWin?" ✖ el código de arranque ya gana":""}`}; }
+  /* Con worlds (Condicionales): gana en cada mapa (como los bloques, sin pedir el camino más corto de cada uno: una regla general a veces da
+     más pasos en un mapa) y los mapas pasan worldsCheck (ningún camino fijo sirve en todos) */
+  function pyCheck(m){ const r=parsePy(m.sol), W=m.worlds?worldsOf(m).map(w=>worldMap(m,w)):[m];
+    const one=mm=>{ const path=shortest(mm,startState(mm)), sim=r.ok?simulate(mm,r.prog):{k:"pyerr",ln:r.ln,msg:r.msg}; return {path,sim,ok:sim.k==="win"&&!!path&&(!!m.worlds||sim.acts===path.length)}; };
+    const all=W.map(one), bad=all.findIndex(x=>!x.ok), {path,sim}=all[bad<0?0:bad];
+    const lines=pyLines(m.sol), miss=r.ok?pyMissing(r.prog,m.req):"?", pre=m.pre!=null?parsePy(m.pre):null, preWin=!!(pre&&pre.ok&&W.every(mm=>simulate(mm,pre.prog).k==="win"));
+    const wc=m.worlds?worldsCheck(m):null;
+    const ok=r.ok&&hasE(m)&&bad<0&&(m.goal==null||lines<=m.goal)&&!miss&&!preWin&&(!wc||wc.ok);
+    return {id:m.id,title:m.title,ok,info:`sim:${sim.k}${sim.k==="pyerr"?" (línea "+sim.ln+": "+sim.msg+")":""}${bad>0?" en el mapa "+(bad+1):""} acciones:${sim.acts??"-"} bfs:${path?path.length:"-"} líneas:${lines}${m.goal!=null?"/"+m.goal:""}${miss?" falta:"+miss:""}${preWin?" ✖ el código de arranque ya gana":""}${wc?" "+wc.info:""}`}; }
   /* recursión: un bucle infinito explota (por acciones y por eventos), y ganar sin que una función se llame a sí misma no cuenta (rec=false) */
   const loopMap={rows:["..R..E"],adv:true,cls:3,tools:"pf",strict:true};
   const boomA=parseSolF("A=(l r A); A"), boomB=parseSolF("A=(A); A");
@@ -332,8 +338,22 @@ export function selfTest(){
   PARTS.forEach(p=>{ let before=0; GROUPS.filter(g=>g.part===p.id).forEach(g=>{ const ok=g.need<=before*2; res.push({id:g.id,title:"Grupo "+g.title,ok,info:`pide ${g.need}, máx ${before*3}`}); before+=MISSIONS.filter(m=>m.grp===g.id).length; }); });
   /* Python: errores en español con línea, bucle infinito que explota, def después de la llamada y la 3.ª estrella por líneas */
   if(ED.kind==="python"){ const mp={rows:["R....E"],cls:4,tools:""}, run=c=>{ const r=parsePy(c); return r.ok?simulate(mp,r.prog):{k:"pyerr",ln:r.ln,msg:r.msg}; };
-    const a=run("derecha"), b=run("while True:\n    x = 1"), c=run("ir()\ndef ir():\n    derecha()"), d=run("def ir(n):\n    repetir(n):\n        derecha()\nir(5)"), f=run("for i in range(5):\n    derecha()"), e=run("if True\n    derecha()");
-    res.push({id:"py",title:"Python: errores, bucles infinitos y parámetros",ok:a.k==="pyerr"&&a.ln===1&&b.k==="boom"&&c.k==="pyerr"&&/más arriba/.test(c.msg)&&d.k==="win"&&e.k==="pyerr"&&/«:»/.test(e.msg)&&f.k==="win",info:`derecha → ${a.k} · while True → ${b.k} · llamada antes del def → ${c.k} · ir(5) → ${d.k} · if sin «:» → ${e.k} · for → ${f.k}`}); }
+    const a=run("derecha"), b=run("while True:\n    x = 1"), c=run("ir()\ndef ir():\n    derecha()"), d=run("def ir(n):\n    repetir(n):\n        derecha()\nir(5)"), f=run("for i in range(5):\n    derecha()"), e=run("si True\n    derecha()");
+    res.push({id:"py",title:"Python: errores, bucles infinitos y parámetros",ok:a.k==="pyerr"&&a.ln===1&&b.k==="boom"&&c.k==="pyerr"&&/más arriba/.test(c.msg)&&d.k==="win"&&e.k==="pyerr"&&/«:»/.test(e.msg)&&f.k==="win",info:`derecha → ${a.k} · while True → ${b.k} · llamada antes del def → ${c.k} · ir(5) → ${d.k} · si sin «:» → ${e.k} · for → ${f.k}`});
+    /* si color == roja: gana en las dos celdas (roja y amarilla, con un si adentro del sino y voltereta); un solo =, un color que no existe,
+       el color sin comparar, comillas, if y else son errores */
+    const cm={rows:["RX.E"],cls:4,tools:"ptce",strict:true}, crun=(rows,c)=>{ const r=parsePy(c); return r.ok?simulate({...cm,rows},r.prog):{k:"pyerr",ln:r.ln,msg:r.msg}; };
+    const cif=q=>`repetir(3):\n    derecha()\n    ${q}`, g=cif(`si color == roja:\n        pintar()\n    sino:\n        si color != blanca:\n            voltereta()`);
+    const c1=crun(["RX.E"],g), c2=crun(["RY.E"],g), c3=crun(["RX.E"],cif(`si color = roja:\n        pintar()`)), c4=crun(["RX.E"],cif(`si color == rojo:\n        pintar()`)), c5=crun(["RX.E"],cif(`si color:\n        pintar()`));
+    const c6=crun(["RX.E"],cif(`si color == "roja":\n        pintar()`)), c7=crun(["RX.E"],cif(`if color == roja:\n        pintar()`)), c8=crun(["RX.E"],cif(`si color == roja:\n        pintar()\n    else:\n        voltereta()`));
+    res.push({id:"pycolor",title:"Python: si color == roja: … sino:",ok:c1.k==="win"&&c2.k==="win"&&c3.k==="pyerr"&&/==/.test(c3.msg)&&c4.k==="pyerr"&&/roja/.test(c4.msg)&&c5.k==="pyerr"&&/comparar/.test(c5.msg)
+        &&c6.k==="pyerr"&&/comillas/.test(c6.msg)&&c7.k==="pyerr"&&/se escribe si/.test(c7.msg)&&c8.k==="pyerr"&&/sino/.test(c8.msg),
+      info:`roja → ${c1.k} · amarilla → ${c2.k} · un solo = → ${c3.k} · rojo → ${c4.k}${c4.msg?" ("+c4.msg+")":""} · sin comparar → ${c5.k} · comillas → ${c6.k} · if → ${c7.k} · else → ${c8.k}`});
+    /* recursión: corta al llegar a la estrella; sin estrella en el camino explota; req "rec" pide que la función se llame a sí misma */
+    const rec="def ir():\n    derecha()\n    ir()\n\ndef main():\n    ir()\n\nmain()\n", flat="def ir():\n    derecha()\n\ndef main():\n    ir()\n    ir()\n    ir()\n    ir()\n    ir()\n\nmain()\n";
+    const r1=run(rec), r2=run(rec.replace("derecha","izquierda")), rp=parsePy(rec), fp=parsePy(flat);
+    res.push({id:"pyrec",title:"Python: recursión",ok:r1.k==="win"&&r2.k!=="win"&&pyMissing(rp.prog,["rec"])===null&&pyMissing(fp.prog,["rec"])==="rec",
+      info:`ir() que se llama → ${r1.k} · para el otro lado → ${r2.k} · rec: ${pyMissing(rp.prog,["rec"])??"ok"} / sin recursión: ${pyMissing(fp.prog,["rec"])??"ok"}`}); }
   /* regla: en cada parte los chicos hacen menos o igual cantidad de niveles que el juego normal (la edición Python tiene sus propias partes) */
   /* (las partes kidsOnly, como «Portales» y «Llaves», existen solo en chicos: no se comparan) */
   if(ED.kind!=="python") PARTS.forEach(p=>{ const n=MISSIONS.filter(m=>m.part===p.id).length; res.push({id:"cant"+p.id,title:"Cantidad de niveles de la parte "+p.id,ok:!!p.kidsOnly||n<=NORMAL_COUNT[p.id],info:p.kidsOnly?`${n} niveles (solo en chicos)`:`${n} niveles (juego normal: ${NORMAL_COUNT[p.id]})`}); });

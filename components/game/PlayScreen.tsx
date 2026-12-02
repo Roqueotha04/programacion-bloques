@@ -8,7 +8,9 @@ export function PlayScreen() {
           <h3>Mi programa</h3>
           <span className="pill" id="count" title="Bloques usados / máximo" />
           <span className="pill hidden" id="goal" />
+          <span className="pill hidden" id="fcount" title="Funciones usadas / permitidas" />
           <button className="clear rbx hidden" id="robotBtn" title="Los eventos que escucha mi robot" />
+          <button className="clear tbx hidden" id="toolboxBtn" title="Abrir mi caja de funciones" />
           <button className="clear" id="clearBtn" />
         </div>
         <div className="canvas" id="canvas" />
