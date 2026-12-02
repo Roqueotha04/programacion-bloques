@@ -94,7 +94,7 @@ export function boot(hidden?: Record<string, number[]>) {
   /* cuerpo: relleno de la cara. detalle: [fuerte, claro, nombre] para aro, cuello y costados */
   const BODIES={gris:["#E4EBF3","Gris"],blanco:["#FFFFFF","Blanco"],cel:["#D7F0FF","Celeste"],ver:["#D8F8EC","Verde"],nar:["#FFE8CC","Naranja"],ros:["#FFD9EC","Rosa"],vio:["#E6DEFF","Violeta"],ama:["#FFF3C4","Amarillo"]};
   const ACCENTS={marino:["#14325C","#C5D9F0","Marino"],cel:["#2FB0F0","#BDE8FF","Celeste"],ver:["#1EC48C","#BFF3DF","Verde"],nar:["#FF9A2E","#FFDDB8","Naranja"],ros:["#FF6FB5","#FFD0E6","Rosa"],vio:["#8B6CF0","#DCD2FF","Violeta"],ama:["#F5B800","#FFEBA6","Amarillo"]};
-  const SKINS=[{id:"robi",name:"GENI",price:0},{id:"gato",name:"Gatobot",price:6},{id:"chica",name:"Chica bot",price:9},{id:"astro",name:"Astro",price:12},{id:"dino",name:"Dinobot",price:18},{id:"princesa",name:"Princess",price:21},{id:"lentes",name:"Lentes",price:24},{id:"rayo",name:"Rayo",price:30},{id:"caballero",name:"Caballero",price:36},{id:"valquiria",name:"Valquiria bot",price:39},{id:"rey",name:"Rey Robot",price:42},
+  const SKINS=[{id:"robi",name:"GENI",price:0},{id:"gato",name:"Gatobot",price:6},{id:"chica",name:"Chica bot",price:9},{id:"astro",name:"Astro",price:12},{id:"dino",name:"Dinobot",price:18},{id:"princesa",name:"Princess",price:21},{id:"lentes",name:"Lentes",price:24},{id:"rayo",name:"Rayo",price:30},{id:"messi",name:"Messi bot",price:30},{id:"caballero",name:"Caballero",price:36},{id:"valquiria",name:"Valquiria bot",price:39},{id:"rey",name:"Rey Robot",price:42},
     {id:"mega",name:"67 BOT",price:0,secret:"mega"},{id:"dios",name:"DIOS BOT",price:0,secret:"dios"}];
   if(!SKINS.some(s=>s.id===SAVE.skin)) SAVE.skin="robi"; /* (antes había una lista vieja que dejaba afuera los secretos y las chicas: al recargar volvían a GENI) */
   /* promo: los robots secretos, gratis para todos hasta el 27/11/2026 a las 17:30 (hora de la compu). Después se vuelven a ganar */
@@ -121,6 +121,7 @@ export function boot(hidden?: Record<string, number[]>) {
     const s=o.skin, f=FACES.some(x=>x.id===o.face)||EXPR.includes(o.face)?o.face:"normal";
     if(s==="mega"){ m="#0B0F1A"; l="#22D3FF"; b="#151A27"; k="#22D3FF"; } /* 67 BOT: negro con azul neón, sin importar los colores elegidos */
     if(s==="dios"){ m="#F1F4F9"; l="#FFD34D"; b="#FFFFFF"; k="#B8901A"; } /* DIOS BOT: blanco y dorado */
+    if(s==="messi"){ m="#6CACE4"; l="#FFFFFF"; b="#FFFFFF"; } /* Messi bot: celeste y blanco, sin importar los colores elegidos */
     const sw=`stroke="${k}" stroke-width="2.5" stroke-linejoin="round"`;
     const eye=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#57E1FF"/>`;
     let pupils=eye(-13,-16,8,12)+eye(5,-16,8,12);
@@ -165,6 +166,22 @@ export function boot(hidden?: Record<string, number[]>) {
     if(s==="rey"){
       back=`<path d="M-32 -4 Q-50 34 -38 40 H38 Q50 34 32 -4Z" fill="#C8102E" ${sw}/>`;
       front=`<path d="M-24 -34 L-28 -62 L-13 -44 L0 -68 L13 -44 L28 -62 L24 -34Z" fill="#FFC21A" ${sw}/><circle cx="0" cy="-50" r="4" fill="#FF5A62" stroke="${k}" stroke-width="1.4"/><circle cx="-13" cy="-43" r="2.8" fill="#57E1FF" stroke="${k}" stroke-width="1.2"/><circle cx="13" cy="-43" r="2.8" fill="#7DFFB2" stroke="${k}" stroke-width="1.2"/>`; }
+    if(s==="messi"){
+      /* Messi adulto: pelo castaño peinado al costado con patillas, barba tupida con bigote, y la camiseta de Argentina (bastones celestes y blancos, cuello, el 10 y tres estrellas doradas) */
+      const hair="#5A3A1E", dark="#3B2512";
+      const beard=`<path d="M-30 -14 L-30 2 Q-31 26 0 28 Q31 26 30 2 L30 -14 L25 -14 L24 -1 Q22 5 14 6 Q7 4 0 6 Q-7 4 -14 6 Q-22 5 -24 -1 L-25 -14Z" fill="${hair}" ${sw}/>`+
+        `<path d="M-13 9 Q-7 5 0 8 Q7 5 13 9 Q8 11 0 10 Q-8 11 -13 9Z" fill="${dark}"/>`+ /* bigote */
+        `<path d="M-18 14 l-1 4 M-11 18 l-.5 4 M11 18 l.5 4 M18 14 l1 4 M-24 6 l-1 4 M24 6 l1 4" stroke="${dark}" stroke-width="1.4" stroke-linecap="round"/>`;
+      const smile=f==="normal"?`<path d="M-6 13 Q0 18 6 13" stroke="#F6E6D2" stroke-width="2.6" fill="none" stroke-linecap="round"/>`:mouth;
+      mouth="";
+      front=`<path d="M-30 -12 Q-34 -40 -12 -47 Q8 -52 24 -43 Q34 -36 31 -12 Q29 -22 24 -27 Q18 -26 12 -30 Q4 -25 -6 -29 Q-14 -23 -22 -27 Q-27 -22 -30 -12Z" fill="${hair}" ${sw}/>`+ /* pelo de una pieza, peinado al costado (sin la parte de atrás: dos bordes parecían una vincha) */
+        `<path d="M-24 -36 Q-16 -37 -10 -31 M-14 -43 Q-4 -41 3 -33 M0 -47 Q10 -43 16 -35" stroke="${dark}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`+
+        beard+smile+
+        `<rect x="-23" y="22" width="46" height="22" rx="7" fill="#FFFFFF" ${sw}/>`+
+        [-14,-3,8].map(x=>`<rect x="${x}" y="23.3" width="6" height="19.4" fill="#6CACE4"/>`).join("")+
+        `<path d="M-8 22 L0 28 L8 22" fill="none" stroke="${k}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`+
+        [-6,0,6].map(x=>`<polygon points="${starPts(2,x,32)}" fill="#FFC21A"/>`).join("")+
+        `<text x="0" y="42" text-anchor="middle" font-size="8.5" font-weight="900" font-family="system-ui,sans-serif" fill="${k}">10</text>`; }
     /* chicas: pestañas y cachetes (con la cara normal o guiño) */
     const lashes=f==="normal"||f==="guino"?`<path d="M-12 -17 L-14 -21 M-9 -17 L-9 -22 M-6 -17 L-4 -21 M6 -17 L4 -21 M9 -17 L9 -22 M12 -17 L14 -21" stroke="#57E1FF" stroke-width="1.6" stroke-linecap="round"/>`:"";
     const blush=`<circle cx="-20" cy="10" r="4" fill="#FF9CCB" opacity=".85"/><circle cx="20" cy="10" r="4" fill="#FF9CCB" opacity=".85"/>`;
