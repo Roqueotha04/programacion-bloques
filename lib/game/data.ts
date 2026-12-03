@@ -11,7 +11,7 @@ export const NORMAL_WORLDS=[
  {id:1,theme:"seq",title:"Secuencia",sub:"el robot sigue tus órdenes, paso a paso",c:"#3B82F0",l:"#DCE9FF",parts:[1,2,3]},
  {id:2,theme:"opt",title:"Optimización",sub:"menos bloques: repetir y funciones",c:"#FF9A2E",l:"#FFE2C2",parts:[4,4.5,5,5.5]},
  {id:3,theme:"cond",title:"Condicionales",sub:"el robot mira el mapa y decide solo",c:"#0EA5A4",l:"#CCF5F0",parts:[6,7,7.5,8,8.5]},
- {id:4,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[9,10,11],lock:true},
+ {id:4,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[9,10,11,11.5]},
  {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#F5B800",l:"#FFF3C4",parts:[12,13,14],lock:true}
 ];
 /* parte del mundo «Tu mundo»: no tiene niveles ni grupos, su card abre el estudio de niveles (ui.ts, openStudio). Es la misma en las tres ediciones.
@@ -279,71 +279,206 @@ const CONDS=[
   return Object.assign(m,{rows:m.worlds[0],cls:g.cls,part:g.part,tools:g.tools,strict:!!g.strict,norep:m.norep??!!g.norep,conds:m.conds??g.conds}); });
 MISSIONS.push(...CONDS);
 /* ===== Condicionales (fin) ===== */
-/* ===== Eventos (inicio) ===== */
-/* Robot de eventos: lugares donde el robot guarda los eventos que escucha (tecla + acciones). Arranca con EV_CAP0 y crece al superar
-   niveles: [id del nivel, lugares que da]. Cada nivel de eventos tiene que poder resolverse con los lugares que ya ganó (selfTest «evcap») */
-export const EV_CAP0=2, EV_CAP=[["ev2",4],["ev5",5]], EV_CAP_MAX=5;
-export function evCapOf(stars){ let c=EV_CAP0; for(const [id,n] of EV_CAP) if((stars[id]||0)>=1) c=Math.max(c,n); return c; }
-/* PARTE 9 (Mundo 4, experimental): eventos. Los bloques «al apretar [tecla]» son bloques de inicio (como «al tocar»): se ponen donde se quiera,
-   uno por tecla, y cada uno lleva su pila de hasta 3 acciones. Tras Ir, cada tecla (teclado o botones en pantalla) hace toda la pila de su evento.
-   keys: teclas del nivel (u d l r flechas, s espacio). sol: «tecla:acciones» (una letra por acción). play: teclas que ganan con la sol.
-   goal: bloques de la meta («al tocar» + cada evento + cada acción), max = goal + 2. Estrellas (starsAdv): 1 llegó, +1 dentro de goal,
-   +1 sin acciones de más (camino más corto) */
-PARTS.push({id:9,title:"Eventos",sub:"al apretar una tecla, el robot actúa",c:"#8B5CF6",l:"#E9DEFF",after:[]});
-GROUPS.push(
- {id:"EV",part:9,cls:2,tools:"k",title:"Una tecla, una acción",sub:"asociá cada tecla con lo que hace el robot",need:0,c:"#8B5CF6",l:"#E9DEFF"},
- {id:"EW",part:9,cls:2,tools:"kp",strict:true,title:"Colores",sub:"una tecla para mover y otra para pintar",need:6,c:"#EC4899",l:"#FCE0EF"});
+/* ===== Eventos (inicio) =====
+   Mundo 4. Los eventos son del robot (SAVE.robot) y siguen entre niveles: cada lugar es una tecla y lo que hace GENI (1 acción; en los
+   combos hasta 3). Tras Ir, «escuchar eventos» y cada tecla hace su evento. Cada nivel: sol «tecla:acciones» (teclas u d l r s; una letra
+   por acción: u d l r p b), evmax (lugares que usa), energy (acciones que aguanta GENI; cada batería la llena), acts y presses (combos:
+   acciones por evento y toques que se pueden dar) y play (teclas que ganan; sin play se arma del camino más corto). goal (bloques: «al
+   tocar» + cada evento + cada acción) y max = goal + 2 salen de la sol. Estrellas (starsAdv): 1 llegó, +1 dentro de goal (solo cuentan los
+   eventos que se apretaron), +1 sin acciones de más */
+/* lugares y acciones del robot: arranca con cap0 lugares y 1 acción; superar el nivel o desafío `id` da n. applyKids cambia estos valores */
+export const EVR={cap0:2,max:6,cap:[["eb3",4],["ec3",5],["ee4",6]],acts:[["xe3",2],["eg4",3]]};
+const evUnlock=(stars,list,base)=>list.reduce((v,[id,n])=>(stars[id]||0)>=1?Math.max(v,n):v,base);
+export function evCapOf(stars){ return evUnlock(stars,EVR.cap,EVR.cap0); }
+export function evActsOf(stars){ return evUnlock(stars,EVR.acts,1); }
+function evGoal(sol){ return 1+sol.trim().split(/\s+/).reduce((a,x)=>a+1+x.split(":")[1].length,0); }
+function evLevel(m,groups){ const g=groups.find(x=>x.id===m.grp), goal=evGoal(m.sol);
+  return Object.assign(m,{cls:g.cls,part:g.part,tools:g.tools,strict:!!g.strict,ev:true,goal,max:goal+2,evmax:m.evmax??g.evmax,acts:g.acts||1,maxAct:m.maxAct??100,adv:false}); }
+/* los niveles de un desafío de eventos (ch hace de grupo) */
+function evChallenge(ch){ ch.levels.forEach(m=>{ const goal=evGoal(m.sol); Object.assign(m,{ev:true,goal,max:goal+2,evmax:ch.evmax,acts:1,maxAct:100}); }); return ch; }
+PARTS.push(
+ {id:9,title:"Primeros eventos",sub:"al apretar una tecla, el robot actúa",c:"#8B5CF6",l:"#E9DEFF",after:[]},
+ {id:10,title:"Llaves y portales",sub:"puzzles: llaves, puertas y portales",c:"#06B6D4",l:"#CFF6FC",after:[9],icon:"key"},
+ {id:11,title:"Energía",sub:"GENI se cansa: cuidá cada paso",c:"#1EC48C",l:"#D2F6E8",after:[10],icon:"bat"},
+ {id:11.5,title:"Combos",sub:"una tecla, varios movimientos",c:"#F97316",l:"#FFE4CC",after:[11],extra:true,icon:"blocks"});
+const EV_GROUPS=[
+ {id:"EA",part:9,cls:2,tools:"k",evmax:2,title:"Derecha y abajo",sub:"tu robot escucha 2 eventos",need:0,c:"#8B5CF6",l:"#E9DEFF"},
+ {id:"EB",part:9,cls:2,tools:"k",evmax:2,title:"Izquierda y arriba",sub:"los mismos 2 lugares: cambiá tus eventos",need:6,c:"#6366F1",l:"#E0E1FF"},
+ {id:"EC",part:9,cls:2,tools:"k",evmax:4,title:"Las cuatro flechas",sub:"4 lugares para moverte libre",need:12,c:"#3B82F0",l:"#DCE9FF"},
+ {id:"ED",part:9,cls:2,tools:"kp",strict:true,evmax:5,title:"Pintar",sub:"un lugar nuevo para el pincel",need:18,c:"#A35BD6",l:"#F0E1FF"},
+ {id:"EE",part:9,cls:2,tools:"kb",strict:true,evmax:5,title:"Bailar",sub:"el mismo lugar, ahora para bailar",need:24,c:"#EC4899",l:"#FCE0EF"},
+ {id:"EJ",part:9,cls:2,tools:"kpb",strict:true,evmax:6,title:"Pintar y bailar",sub:"un lugar más: entran las dos",need:30,c:"#D946EF",l:"#F8DDFB"},
+ {id:"LP",part:10,cls:2,tools:"kpb",strict:true,evmax:6,title:"Llaves y portales",sub:"la llave abre su puerta, el portal te lleva",need:0,c:"#06B6D4",l:"#CFF6FC"},
+ {id:"LQ",part:10,cls:2,tools:"kpb",strict:true,evmax:6,title:"Más puertas",sub:"pensá el camino antes de apretar",need:8,c:"#F5B800",l:"#FFF3C4"},
+ {id:"EF",part:11,cls:2,tools:"kpb",strict:true,evmax:6,title:"Baterías",sub:"cada paso gasta energía",need:0,c:"#1EC48C",l:"#D2F6E8"},
+ {id:"EN",part:11,cls:2,tools:"kpb",strict:true,evmax:6,title:"Energía justa",sub:"casi no se puede desperdiciar",need:4,c:"#F5B800",l:"#FFF3C4"},
+ {id:"EX",part:11,cls:2,tools:"kpb",strict:true,evmax:6,title:"Expertos",sub:"ni un paso de más",need:10,c:"#E64C55",l:"#FFD9DB"},
+ {id:"EG",part:11.5,cls:2,tools:"kpb",strict:true,acts:2,evmax:6,title:"De a dos",sub:"cada tecla hace hasta 2 acciones y los toques se cuentan",need:0,c:"#F97316",l:"#FFE4CC"},
+ {id:"EH",part:11.5,cls:2,tools:"kpb",strict:true,acts:3,evmax:6,title:"De a tres",sub:"hasta 3 acciones por tecla",need:8,c:"#DC2626",l:"#FFD9D9"}];
+GROUPS.push(...EV_GROUPS);
 MISSIONS.push(...[
- {id:"ev1",grp:"EV",title:"Una tecla",goal:3,max:5,keys:"r",rows:["#######","R.....E","#######"],sol:"r:r",play:"rrrrrr",
-  tip:["Al apretar una tecla, GENI actúa","Entrá al taller con «Mi robot»: poné la tecla → y que el robot vaya a la derecha · Poné «escuchar eventos» debajo de «al tocar», tocá Ir y apretá la flecha"]},
- {id:"ev2",grp:"EV",title:"Dos teclas",goal:5,max:7,keys:"rd",rows:["R.##","#..#","##.E"],sol:"r:r d:d",play:"rdrdr",
-  tip:["Una tecla para cada acción","Tu robot tiene 2 lugares: en «Mi robot» poné → para ir a la derecha y ↓ para bajar"]},
- {id:"ev3",grp:"EV",title:"Mapa libre",goal:9,max:11,keys:"udlr",rows:["..#..","B.R.E","...#.","..B.."],sol:"l:l d:d r:r u:u",play:"lldd" + "rr" + "rruu",
-  tip:["Cuatro flechas, cuatro eventos","¡Tu robot ahora escucha 4 eventos! Poné las cuatro flechas en «Mi robot» · Juntá las dos baterías y andá a la estrella"]},
- {id:"ev4",grp:"EW",title:"Mover y pintar",goal:5,max:7,keys:"rs",rows:["######","RXXXXE","######"],sol:"r:r s:p",play:"rsrsrsrsr",
-  tip:["Un evento puede hacer varias cosas","Una tecla para moverse y otra para pintar · Poné → para ir a la derecha y Espacio para pintar · Rojas: pintar"]},
- {id:"ev5",grp:"EW",title:"Todo en un mapa",goal:9,max:11,keys:"udlrs",rows:["..X.E",".#.#.","R.X.B"],sol:"r:r l:l u:u s:p",play:"rrsrr" + "ll" + "uusrr",
-  tip:["Flechas y espacio juntas","Elegí en «Mi robot» las teclas que necesitás (cuidá cuántos lugares tiene) · Pintá las rojas, juntá la batería y llegá a la estrella"]}
-].map(m=>{ const g=GROUPS.find(x=>x.id===m.grp); return Object.assign(m,{cls:g.cls,part:g.part,tools:g.tools,strict:!!g.strict,ev:true}); }));
-/* PARTE 10 (Mundo 4, experimental): eventos libres. Igual que la parte 9 pero el alumno elige la tecla de cada evento (selector: apretar una tecla,
-   letras, números, flechas o espacio, o tocar una en pantalla) y puede poner hasta evmax eventos. Si dos eventos usan la misma tecla, corren los
-   dos (de arriba hacia abajo). free:true. sol/play con teclas u d l r s (el selector acepta más). maxAct: tope de acciones antes de explotar */
-PARTS.push({id:10,title:"Eventos libres",sub:"elegí vos qué tecla hace cada cosa",c:"#A855F7",l:"#F1E1FF",after:[9]});
-GROUPS.push(
- {id:"EL",part:10,cls:2,tools:"kp",strict:true,title:"Elegí tus teclas",sub:"cada evento con la tecla que quieras",need:0,c:"#A855F7",l:"#F1E1FF"},
- {id:"EM",part:10,cls:2,tools:"kp",strict:true,title:"Mapas grandes",sub:"mapas largos y pocos eventos",need:6,c:"#6366F1",l:"#E0E1FF"});
-MISSIONS.push(...[
- {id:"evl1",grp:"EL",title:"Tu primera tecla",goal:3,max:5,evmax:1,maxAct:20,rows:["#######","R.....E","#######"],sol:"r:r",
-  tip:["Elegí vos la tecla","Tocá «Mi robot» y elegí la tecla que quieras · «Editar» su evento y poné una acción · Poné «escuchar eventos»"]},
- {id:"evl2",grp:"EL",title:"Tus controles",goal:7,max:9,evmax:3,maxAct:30,rows:["R....","####B","####.","E...."],sol:"r:r d:d l:l",
-  tip:["Tres eventos, tres teclas","Elegí una tecla para cada dirección en «Mi robot» · Juntá la batería y llegá a la estrella"]},
- {id:"evl3",grp:"EL",title:"La escalera",goal:5,max:7,evmax:2,maxAct:24,rows:["R.###","#..##","##..#","###..","####E"],sol:"r:r d:d",play:"rdrdrdrd",
-  tip:["Dos teclas, una escalera","Una tecla para ir a la derecha y otra para bajar: apretalas una detrás de la otra y bajá la escalera"]},
- {id:"evl4",grp:"EM",title:"Pintá con tu tecla",goal:11,max:13,evmax:5,maxAct:40,rows:["R.X..","#.#.#","X...X","#.#.#","E...."],sol:"u:u d:d l:l r:r s:p",
-  tip:["Cinco teclas a tu gusto","Movete, y usá una tecla para pintar las rojas · Después, a la estrella"]},
- {id:"evl5",grp:"EM",title:"El gran recorrido",goal:5,max:7,evmax:2,maxAct:40,rows:["######E","######.","######.","###....","###B###","###.###","R.B.###"],sol:"r:r u:u",play:"rrruuurrruuu",
-  tip:["Solo dos teclas","Con dos eventos alcanza: pensá cuántas veces apretar cada una para llegar a la estrella"]}
-].map(m=>{ const g=GROUPS.find(x=>x.id===m.grp); return Object.assign(m,{cls:g.cls,part:g.part,tools:g.tools,strict:!!g.strict,ev:true,free:true}); }));
-/* PARTE 11 (Mundo 4, experimental): llaves y portales con eventos libres. Puzzles en mapas grandes: la llave («k» dorada, «j» rosa, «c» celeste) se agarra
-   sola al pasar y abre la puerta de su color («K», «J», «C»); el portal («O» azul, «U» naranja) lleva al otro del mismo color. Los mapas lo necesitan:
-   sin las llaves no se llega a la estrella. La mecánica es la de siempre (engine: tryMove, shortest). Mismas reglas de eventos que la parte 10 (free,
-   evmax, goal = «al tocar» + eventos + acciones, max = goal + 2). maxAct alto: los caminos son largos (hasta ~40 acciones) */
-PARTS.push({id:11,title:"Llaves y portales",sub:"puzzles: llaves, puertas y portales",c:"#06B6D4",l:"#CFF6FC",after:[10],icon:"key"});
-GROUPS.push(
- {id:"LP",part:11,cls:2,tools:"kp",strict:true,title:"Llaves y portales",sub:"una llave, una puerta, un portal",need:0,c:"#06B6D4",l:"#CFF6FC"},
- {id:"LQ",part:11,cls:2,tools:"kp",strict:true,title:"Puzzles grandes",sub:"mapas grandes: pensá el camino antes de apretar",need:6,c:"#F5B800",l:"#FFF3C4"});
-MISSIONS.push(...[
- {id:"lq1",grp:"LP",title:"La llave del otro lado",goal:9,max:11,evmax:4,maxAct:45,rows:["R..#..k",".#.#.##",".O.#.O.",".#.####","...K..E"],sol:"u:u d:d l:l r:r",
-  tip:["Portal, llave y puerta","El portal te lleva a la llave y la puerta te cierra el camino a la estrella · No te olvides de «escuchar eventos»"]},
- {id:"lq2",grp:"LP",title:"Dos puertas",goal:9,max:11,evmax:4,maxAct:50,rows:["...#E..","##.###.","R#.....",".#####.","...#..J","B#.#.##","k#K...j"],sol:"u:u d:d l:l r:r",
-  tip:["Llaves de colores","Cada llave abre la puerta de su color · Juntá la batería y llegá a la estrella"]},
- {id:"lq3",grp:"LP",title:"El camino cortado",goal:9,max:11,evmax:4,maxAct:50,rows:[".#k......",".###.###K",".OB#R#...","##.#####.","E#.#...#.",".#.#.###.",".....#O.."],sol:"u:u d:d l:l r:r",
+ {id:"ea1",grp:"EA",title:"Dos teclas",rows:["R...","###.","###E"],sol:"r:r d:d",
+  tip:["Al apretar una tecla, GENI actúa","Entrá a «Mi robot»: una tecla para ir a la derecha y otra para bajar · Tocá Ir y, cuando GENI escuche, apretá tus teclas"]},
+ {id:"ea2",grp:"EA",title:"La escalera",rows:["R.###","#..##","##..#","###..","####E"],sol:"r:r d:d",
+  tip:["Una detrás de la otra","Apretá tus dos teclas turnándolas y bajá la escalera"]},
+ {id:"ea3",grp:"EA",title:"El camino largo",rows:["R...###","###.###","###...#","#####..","######E"],sol:"r:r d:d",
+  tip:["Mirá antes de apretar","Con dos teclas se llega: contá cuántas veces va cada una"]},
+ {id:"eb1",grp:"EB",title:"Para el otro lado",rows:["E###",".###","...R"],sol:"l:l u:u",
+  tip:["Ahora hay que cambiar","Tu robot sigue teniendo 2 lugares: en «Mi robot» cambiá tus eventos para ir a la izquierda y subir"]},
+ {id:"eb2",grp:"EB",title:"Subir la escalera",rows:["E####","..###","#..##","##..#","###.R"],sol:"l:l u:u"},
+ {id:"eb3",grp:"EB",title:"La subida larga",rows:["E..####","##.####","##...##","####...","######R"],sol:"l:l u:u"},
+ {id:"ec1",grp:"EC",title:"Ir y volver",rows:["B..#E",".#.#.","##R#.","##..."],sol:"u:u d:d l:l r:r",
+  tip:["¡Ganaste 2 lugares!","Ahora tu robot escucha 4 eventos: poné las cuatro direcciones · Primero la batería, después la estrella"]},
+ {id:"ec2",grp:"EC",title:"Las vueltas",rows:["R.#B..","#.#.#.","#...#.","###.#.","E....."],sol:"u:u d:d l:l r:r"},
+ {id:"ec3",grp:"EC",title:"Dos baterías",maxAct:40,rows:["B...#..",".##...#","..#R#..","#.###.#","E.....B"],sol:"u:u d:d l:l r:r",
+  tip:["Un mapa grande","Pensá a cuál batería ir primero para caminar menos"]},
+ {id:"ed1",grp:"ED",title:"Pasillo rojo",rows:["######","RXXXXE","######"],sol:"r:r s:p",
+  tip:["Un lugar nuevo: el pincel","Agregá en «Mi robot» una tecla para pintar · Las rojas se pintan paso a paso"]},
+ {id:"ed2",grp:"ED",title:"Subí y pintá",rows:["..X..","X###.","R###E"],sol:"u:u r:r d:d s:p"},
+ {id:"ed3",grp:"ED",title:"La subida roja",rows:["###X.E","#XX.##","R.####"],sol:"u:u r:r s:p",
+  tip:["Pintar en la subida","Subí, avanzá y pintá: fijate qué teclas necesitás"]},
+ {id:"ee1",grp:"EE",title:"¡A bailar!",rows:["R.V..","###.#","E.V.#"],sol:"r:r d:d l:l w:b",
+  tip:["Cambiá el pincel por el baile","Tu robot tiene 5 lugares: en «Mi robot» cambiá la tecla de pintar por una de bailar"]},
+ {id:"ee3",grp:"EE",title:"Pista con vueltas",rows:["E.V..","##.#V","##.V.","R..##"],sol:"u:u l:l r:r w:b"},
+ {id:"ee4",grp:"EE",title:"Baile largo",rows:["V..V.E",".##.##",".V..##","R#####"],sol:"u:u l:l r:r w:b"},
+ {id:"ej1",grp:"EJ",title:"La gran fiesta",rows:["V.X..",".###.",".##E.","R##X.","##V.."],sol:"u:u d:d l:l r:r s:p w:b",
+  tip:["¡Ganaste el sexto lugar!","Ahora entran las dos: una tecla para pintar y otra para bailar"]},
+ {id:"ej2",grp:"EJ",title:"Pintá y bailá",rows:["R.X.V","####.","E.V.X"],sol:"d:d l:l r:r s:p w:b"},
+ {id:"ej3",grp:"EJ",title:"El salón de colores",rows:["R.X..","###V.","E.X.V"],sol:"d:d l:l r:r s:p w:b"},
+ {id:"lq1",grp:"LP",title:"La llave del otro lado",rows:["R..#..k",".#.#.##",".O.#.O.",".#.####","...K..E"],sol:"u:u d:d l:l r:r",
+  tip:["Portal, llave y puerta","El portal te lleva a la llave y la puerta te cierra el camino a la estrella"]},
+ {id:"lq2",grp:"LP",title:"Dos puertas",rows:["...#E..","##.###.","R#.....",".#####.","...#..J","B#.#.##","k#K...j"],sol:"u:u d:d l:l r:r",
+  tip:["Llaves de colores","Cada llave abre la puerta de su color"]},
+ {id:"lq3",grp:"LP",title:"El camino cortado",rows:[".#k......",".###.###K",".OB#R#...","##.#####.","E#.#...#.",".#.#.###.",".....#O.."],sol:"u:u d:d l:l r:r",
   tip:["Un camino cortado","Hace falta un portal para cruzar: pensá dónde vas a salir"]},
- {id:"lq4",grp:"LQ",title:"Pintar, llaves y portal",goal:11,max:13,evmax:5,maxAct:60,rows:["...#E......","##.###.###.","k#X...O#.#.","j#X#.###.#.",".#...#...#.",".#####.###.","...#.....#.",".#.#.###.#.","R#..KBO#J#."],sol:"u:u d:d l:l r:r s:p",
-  tip:["Todo junto","Pintá las rojas, juntá las llaves y la batería, y cruzá el portal · Cinco teclas a tu gusto"]},
- {id:"lq5",grp:"LQ",title:"El gran puzzle",goal:9,max:11,evmax:4,maxAct:70,rows:["E..........","##.#.#####.","R#.#O......",".#.#######.",".#.......#.",".#######C#.",".....Bc#...",".#######.#.",".K.#J..#.#.","j#.#.#.###.","k#...#.BO.."],sol:"u:u d:d l:l r:r",
-  tip:["Tres llaves, un portal y dos baterías","Un mapa grande: mirá todo antes de apretar la primera tecla"]}
-].map(m=>{ const g=GROUPS.find(x=>x.id===m.grp); return Object.assign(m,{cls:g.cls,part:g.part,tools:g.tools,strict:!!g.strict,ev:true,free:true}); }));
+ {id:"lq4",grp:"LP",title:"Pintar, llaves y portal",rows:["...#E......","##.###.###.","k#X...O#.#.","j#X#.###.#.",".#...#...#.",".#####.###.","...#.....#.",".#.#.###.#.","R#..KBO#J#."],sol:"u:u d:d l:l r:r s:p",
+  tip:["Todo junto","Pintá las rojas, juntá las llaves y la batería, y cruzá el portal"]},
+ {id:"lq5",grp:"LP",title:"El gran puzzle",rows:["E..........","##.#.#####.","R#.#O......",".#.#######.",".#.......#.",".#######C#.",".....Bc#...",".#######.#.",".K.#J..#.#.","j#.#.#.###.","k#...#.BO.."],sol:"u:u d:d l:l r:r",
+  tip:["Tres llaves, un portal y dos baterías","Un mapa grande: mirá todo antes de apretar la primera tecla"]},
+ {id:"lr1",grp:"LQ",title:"La llave de arriba",rows:["k#.E...",".###K##","..R#.O#","##.###O",".#.....",".#.#.#.","......."],sol:"u:u d:d l:l r:r"},
+ {id:"lr2",grp:"LQ",title:"Ida y vuelta",rows:[".#k..O...",".#######R","...#...#.",".#.#.###.","K#..O#.#.",".#####.##",".E......."],sol:"u:u d:d l:l r:r"},
+ {id:"lr3",grp:"LQ",title:"Dos llaves",rows:["...O.#.EJ","##K#.###.",".k..#....",".#######.","......##.",".###.#j#.","...R.#.O."],sol:"u:u d:d l:l r:r",
+  tip:["Dos llaves","Mirá cuál puerta te hace falta primero"]},
+ {id:"lr4",grp:"LQ",title:"Llaves rojas",rows:["K.Ok#....",".#####.#.",".#..##...",".#.#O#.#.","E#.#J#..j",".#.#.#.#.","...#.#..X",".###.###.","...#.X..R"],sol:"u:u d:d l:l r:r s:p"},
+ {id:"lr5",grp:"LQ",title:"El castillo",rows:[".#..Ok##...","E#.#.#B###.",".#.##j...O.",".#J###.###.",".#...#.....",".#.#.#####.","K#...#...#.",".###.#.###.",".....#....R"],sol:"u:u d:d l:l r:r",
+  tip:["El castillo","Dos llaves, un portal y una batería: pensá el recorrido completo"]},
+ {id:"ef1",grp:"EF",title:"GENI se cansa",energy:6,margin:2,rows:["#########","R...B...E","#########"],sol:"r:r",
+  tip:["¡Cuidado con la energía!","Cada movimiento gasta 1. Las baterías la llenan: si llega a 0, GENI se queda dormido"]},
+ {id:"ef2",grp:"EF",title:"Desviarse conviene",energy:8,margin:2,rows:["R....","##.#.","B..#.","##.#.","##..E"],sol:"u:u d:d l:l r:r",
+  tip:["Primero, la batería","El camino derecho no alcanza: buscá el más corto hasta la batería"]},
+ {id:"ef3",grp:"EF",title:"Energía y portales",energy:12,margin:2,rows:["R....#.",".#B#.#E",".#..O#.",".#.###.","...B.#K",".###.#.",".#..#kO"],sol:"u:u d:d l:l r:r",
+  tip:["Ahora con llaves y portales","Cada paso cuenta: la batería más cercana no siempre es la primera"]},
+ {id:"en1",grp:"EN",title:"Justito",energy:10,margin:1,rows:["BR.#.E.","##.#.#.","K..#B..",".#k#O##","O.#....",".#####.","B#....."],sol:"u:u d:d l:l r:r",
+  tip:["La energía está justa","Casi no podés desperdiciar pasos: planeá el orden antes de apretar"]},
+ {id:"en2",grp:"EN",title:"El atajo engañoso",energy:13,margin:1,rows:[".#O#.....",".#K###.#.","EB.#k#.#.",".#.#.#.#.","...#..O#.",".###.#.#R","#B.B....."],sol:"u:u d:d l:l r:r"},
+ {id:"en3",grp:"EN",title:"Llaves contrarreloj",energy:15,margin:1,rows:[".O.#EJ..K",".#k#.#.#.",".#.#B#.#O",".#.###.#.","...B.B##.","j###R#.#.",".....#..."],sol:"u:u d:d l:l r:r"},
+ {id:"en4",grp:"EN",title:"El gran laberinto",energy:16,margin:1,rows:["BE......K","########.","...k#BX.O",".#.#B####","...O...#.",".#.###.#.",".........",".#######R","........."],sol:"u:u d:d l:l r:r s:p"},
+ {id:"ex1",grp:"EX",title:"Ni un paso de más",energy:15,margin:0,rows:[".#.......",".#.#.#.#O",".#..##E#.","O###j#.#.",".#.Bk#...",".#.#####.","K#.B...#.","J#.#.#.#.","...R.#B#."],sol:"u:u d:d l:l r:r",
+  tip:["Experto","La energía es exacta: un solo paso de más y GENI se duerme"]},
+ {id:"ex2",grp:"EX",title:"Pintar sin energía de sobra",energy:12,margin:0,rows:[".....B#..",".#E###.#.","...#..O..","##.###J##","K.B..#B..",".###.###R",".OXB#j.X.",".#.#####.","k#..#...."],sol:"u:u d:d l:l r:r s:p"},
+ {id:"ex3",grp:"EX",title:"El desafío del cansancio",energy:17,margin:0,rows:["...........",".#.#O#####j",".......#R..",".#####.#B##",".........#B","####.#.#.#O","..B#...##B.","E#######k#.","J......K..."],sol:"u:u d:d l:l r:r"},
+ {id:"eg1",grp:"EG",title:"De un toque, dos pasos",presses:5,play:"uuuu",maxAct:60,rows:["####E","###..","##..#","#..##","R.###"],sol:"u:ru",
+  tip:["¡Combos!","Ahora una tecla puede hacer 2 acciones, pero los toques se cuentan · En «Mi robot» sumá la segunda acción con ＋"]},
+ {id:"eg2",grp:"EG",title:"Escalera y pasillo",presses:7,play:"sssrrr",maxAct:60,rows:["R.########","#..#######","##..######","###......E"],sol:"s:rd r:rr",
+  tip:["Dos combos","Una tecla para la escalera y otra para el pasillo"]},
+ {id:"eg3",grp:"EG",title:"Pintar de paso",presses:7,play:"sdsdss",maxAct:60,rows:["RX####","#.####","#.X###","##.###","##.XE#"],sol:"s:rp d:dd r:r",
+  tip:["Moverse y pintar","Buscá lo que se repite en el camino y metelo en una tecla"]},
+ {id:"eg4",grp:"EG",title:"Combo con portal",presses:7,play:"ssrrrr",rows:["R.#######","#..######","##.O#####","#########","O......E#"],sol:"s:rd r:rr"},
+ {id:"eh1",grp:"EH",title:"De a tres",presses:4,play:"uuu",maxAct:60,rows:["######E","####...","##...##","R..####"],sol:"u:rru",
+  tip:["¡Tres acciones por tecla!","Mirá el escalón: ¿entra entero en una tecla?"]},
+ {id:"eh2",grp:"EH",title:"El baile del zigzag",presses:7,play:"sdsdsr",maxAct:60,rows:["RX.X.X..","#.V.V.VE"],sol:"s:rpd d:rbu r:rbr",
+  tip:["Combos de color","Armá una tecla para cada tramo que se repite"]},
+ {id:"eh3",grp:"EH",title:"El gran combo",energy:11,presses:8,play:"rrrllls",maxAct:60,rows:["R..#######","##...#####","####..B###","#####..###","#####.####","####..####","####.#####","###..#####","###.######","#EXB######"],sol:"r:rrd l:ldd s:lpl",
+  tip:["Combos y energía","Pocos toques y poca energía: pensá cada tecla antes de empezar"]},
+ {id:"eh4",grp:"EH",title:"El combo con llave",energy:11,presses:7,play:"rrrlls",rows:["R..#######","##.k.#####","####..B###","#####K.###","#####.####","####.B####","####.#####","##EX.#####"],sol:"r:rrd l:ldd s:lpl",
+  tip:["El desafío final","Llave, batería y combos: armá teclas que sirvan varias veces"]}
+].map(m=>evLevel(m,EV_GROUPS)));
+/* desafíos de eventos (uno por parte; se agregan a CHALLENGES más abajo): el reloj corre también mientras se arman las teclas */
+const EV_CHALLENGES=[
+ {id:"xe1",part:9,cls:2,tools:"kpb",strict:true,evmax:6,title:"Desafío de eventos",t3:240,t2:420,levels:[
+   {title:"Calentando teclas",rows:["E..##","##.##","##..R"],sol:"u:u l:l"},
+   {title:"Pintando",rows:["R.X.##","###X##","###.XE"],sol:"d:d r:r s:p"},
+   {title:"Pintar y bailar",rows:["R.V.#","###X#","E.V.#"],sol:"d:d l:l r:r s:p w:b"}]},
+ {id:"xe2",part:10,cls:2,tools:"kpb",strict:true,evmax:6,title:"Desafío de llaves y portales",t3:270,t2:480,levels:[
+   {title:"La primera puerta",rows:["...O#O.",".###k#.","...R.#K","##.#.#E",".#.#.#.",".#.#.#.",".....#."],sol:"u:u d:d l:l r:r"},
+   {title:"El atajo",rows:[".#.E.K.",".#.###O",".#.#.k#",".#.#.##",".##..#O",".#.#.#.","R......"],sol:"u:u d:d l:l r:r"},
+   {title:"Dos llaves",rows:[".#...#j.k",".###.###.","...#.#.#.",".#.#O#.#.",".....#O#.",".###.#J#.","E....#.KR"],sol:"u:u d:d l:l r:r"}]},
+ {id:"xe3",part:11,cls:2,tools:"kpb",strict:true,evmax:6,title:"Desafío de energía",t3:360,t2:600,levels:[
+   {title:"Cuidá los pasos",energy:11,rows:["k..K...","##R#.#.","B..#...","####B##","...#O#.",".#.###.","..E...O"],sol:"u:u d:d l:l r:r"},
+   {title:"Tres baterías",energy:10,rows:[".#.#.E.",".#.#.#K","B#...#.",".#####.","O....#O","##.#.#B","k..R.B#"],sol:"u:u d:d l:l r:r"},
+   {title:"El final",energy:14,rows:["...O.#B..","####K#R#.","B..#.....",".#.#.#B#.",".O#k.###.",".#####.#.",".E....#.."],sol:"u:u d:d l:l r:r"}]}];
+/* Eventos de la edición chicos (6 a 8): la versión normal simplificada, sin combos. Arrancan con 4 lugares (con la flecha → armada de ejemplo,
+   ver ui.ts), pasan a 5 y a 6; mapas más chicos y energía holgada. Una acción por tecla */
+export const KIDS_EV={
+ parts:[
+  {id:9,title:"Mis teclas",sub:"flechas, pintar y bailar",c:"#8B5CF6",l:"#E9DEFF",after:[],kidsOnly:true,icon:"key"},
+  {id:10,title:"Llaves y portales",sub:"abrí puertas y viajá por portales",c:"#06B6D4",l:"#CFF6FC",after:[9],kidsOnly:true,icon:"portal"},
+  {id:11,title:"Energía",sub:"las baterías llenan a GENI",c:"#1EC48C",l:"#D2F6E8",after:[10],kidsOnly:true,icon:"bat"}],
+ groups:[
+  {id:"KA",part:9,cls:2,tools:"k",evmax:4,title:"Mis flechas",sub:"armá las flechas que faltan",need:0,c:"#8B5CF6",l:"#E9DEFF"},
+  {id:"KP",part:9,cls:2,tools:"kp",strict:true,evmax:5,title:"Pintar",sub:"un lugar nuevo para el pincel",need:8,c:"#A35BD6",l:"#F0E1FF"},
+  {id:"KQ",part:9,cls:2,tools:"kb",strict:true,evmax:5,title:"Bailar",sub:"el mismo lugar, ahora para bailar",need:14,c:"#EC4899",l:"#FCE0EF"},
+  {id:"KC",part:9,cls:2,tools:"kpb",strict:true,evmax:6,title:"Pintar y bailar",sub:"un lugar más: entran las dos",need:20,c:"#D946EF",l:"#F8DDFB"},
+  {id:"KD",part:10,cls:2,tools:"kpb",strict:true,evmax:6,title:"Llaves y portales",sub:"la llave abre la puerta",need:0,c:"#06B6D4",l:"#CFF6FC"},
+  {id:"KE",part:10,cls:2,tools:"kpb",strict:true,evmax:6,title:"Más puertas",sub:"mapas un poco más grandes",need:6,c:"#F5B800",l:"#FFF3C4"},
+  {id:"KB",part:11,cls:2,tools:"kpb",strict:true,evmax:6,title:"Con energía",sub:"cada paso gasta un poquito",need:0,c:"#1EC48C",l:"#D2F6E8"},
+  {id:"KF",part:11,cls:2,tools:"kpb",strict:true,evmax:6,title:"Aventuras",sub:"juntá las baterías en orden",need:6,c:"#E64C55",l:"#FFD9DB"}],
+ missions:[
+ {id:"kv1",grp:"KA",title:"La flecha de ejemplo",rows:["#####","R...E","#####"],sol:"r:r",
+  tip:["Tu robot ya sabe ir a la derecha","Tocá Ir y apretá la flecha →"]},
+ {id:"kv2",grp:"KA",title:"Ahora bajá",rows:["R..##","##.##","##..E"],sol:"r:r d:d",
+  tip:["Armá tu flecha","Tocá «Mi robot» y agregá la flecha para bajar"]},
+ {id:"kv3",grp:"KA",title:"Las cuatro flechas",rows:["B.#E","#.#.","#R#.","#..."],sol:"u:u d:d l:l r:r",
+  tip:["Cuatro flechas","Armá las que faltan · Primero la batería, después la estrella"]},
+ {id:"kv14",grp:"KA",title:"Ida y vuelta",rows:["E...","###.","R..."],sol:"u:u l:l r:r"},
+ {id:"kv15",grp:"KA",title:"El caminito",rows:["R.###","#...#","###.#","E...#"],sol:"d:d l:l r:r"},
+ {id:"kv6",grp:"KP",title:"Tecla para pintar",rows:["#####","RXXXE","#####"],sol:"r:r s:p",
+  tip:["¡Un lugar nuevo!","Armá una tecla para pintar las rojas"]},
+ {id:"kv16",grp:"KP",title:"Escalera roja",rows:["R.X#","##.#","##X.","###E"],sol:"d:d r:r s:p"},
+ {id:"kv17",grp:"KP",title:"Rojas por todos lados",rows:["..X.E",".###.","RX..#"],sol:"u:u l:l r:r s:p"},
+ {id:"kv7",grp:"KQ",title:"Tecla para bailar",rows:["R.V.","###.","E.V."],sol:"r:r d:d l:l w:b",
+  tip:["¡A bailar!","Tu robot tiene 5 lugares: cambiá la tecla de pintar por una de bailar"]},
+ {id:"kv18",grp:"KQ",title:"Baile y vuelta",rows:["E.V","##.","R.V"],sol:"u:u l:l r:r w:b"},
+ {id:"kv19",grp:"KQ",title:"La pista larga",rows:["R.V..","####V","E.V.."],sol:"d:d l:l r:r w:b"},
+ {id:"kv8",grp:"KC",title:"Pintar y bailar",rows:["RX.##","##V##","##.XE"],sol:"r:r d:d s:p w:b",
+  tip:["¡El sexto lugar!","Ahora entran las dos: una tecla para pintar y otra para bailar"]},
+ {id:"kv20",grp:"KC",title:"Colores en fila",rows:["R.X.","###V","E.X."],sol:"d:d l:l r:r s:p w:b"},
+ {id:"kv21",grp:"KC",title:"La gran fiesta",rows:["V.X.E",".###.","R.V.X"],sol:"u:u d:d l:l r:r s:p w:b"},
+ {id:"kv10",grp:"KD",title:"Portal con tus teclas",rows:["R.##","#O##","####","O..E"],sol:"r:r d:d",
+  tip:["¡Portales!","Entrás por uno y salís por el otro"]},
+ {id:"kv11",grp:"KD",title:"La llave",rows:["R.k##","##.##","E.K.."],sol:"r:r d:d l:l",
+  tip:["La llave abre la puerta","Pasá por la llave y la puerta se abre"]},
+ {id:"kv12",grp:"KD",title:"Llave y batería",maxAct:45,rows:["Rk#B.","#.#.#","#...K","####.","##E.."],sol:"u:u d:d l:l r:r"},
+ {id:"kv13",grp:"KD",title:"La gran aventura",maxAct:45,rows:["RXk###","##V###","O.B###","######","###OKE"],sol:"r:r d:d l:l s:p w:b",
+  tip:["¡Todo junto!","Pintá, bailá, juntá la llave y cruzá el portal"]},
+ {id:"kp1",grp:"KE",title:"Llaves y portales",rows:[".#R...O",".#####.","E....#.","##K###.","kO.#..."],sol:"u:u d:d l:l r:r"},
+ {id:"kp2",grp:"KE",title:"El otro lado",rows:["..#...O",".#k###K","E#..R..",".#####.","....O#."],sol:"u:u d:d l:l r:r"},
+ {id:"kp3",grp:"KE",title:"Buscá la llave",rows:["R##....",".#.###.",".##k.#.",".#.#.#.","O..#O#E",".###K#.","#......"],sol:"u:u d:d l:l r:r"},
+ {id:"kp4",grp:"KE",title:"Dos llaves",rows:["....E.K","##.###.",".#.#k#.",".###J#O",".#...j#",".#R###.",".....O."],sol:"u:u d:d l:l r:r"},
+ {id:"kv4",grp:"KB",title:"GENI se cansa",energy:5,rows:["#######","R..B..E","#######"],sol:"r:r",
+  tip:["¡La energía!","Cada paso gasta un poquito. La batería la llena"]},
+ {id:"kv5",grp:"KB",title:"Buscá la batería",energy:11,maxAct:45,rows:["R....","##.#.","B..#.","##.#.","##..E"],sol:"u:u d:d l:l r:r",
+  tip:["Primero la batería","Andá a buscarla antes de cansarte"]},
+ {id:"ke1",grp:"KB",title:"Portal con energía",energy:16,rows:["BR...O.","##.###.",".#.#.B#",".#k#E#O","..#...K"],sol:"u:u d:d l:l r:r"},
+ {id:"ke2",grp:"KB",title:"Llave con energía",energy:13,rows:["k.R....","####.#O","...#B#B","E#.####","...K..O"],sol:"u:u d:d l:l r:r"},
+ {id:"ke3",grp:"KF",title:"Dos baterías",energy:13,rows:["k#O....",".#.#.#E",".#B#...","R###.##","..B#...",".#####.","K.O#..."],sol:"u:u d:d l:l r:r"},
+ {id:"ke4",grp:"KF",title:"Tres baterías",energy:15,rows:["#B....O",".###K#.","...#E#k","O#.#.##","...#.B#",".#R###.","B......"],sol:"u:u d:d l:l r:r"},
+ {id:"ke5",grp:"KF",title:"Pintar sin cansarse",energy:15,rows:["k#....B","O#X####","...R...","B#####.","#..O#..","##.###.","EK....#"],sol:"u:u d:d l:l r:r s:p"},
+ {id:"ke6",grp:"KF",title:"La gran aventura",energy:14,rows:["....#..",".#.###.",".O..B#.",".#####E",".RB#.K.",".#.#O#.",".k#..#B"],sol:"u:u d:d l:l r:r"}
+ ],
+ challenges:[
+ {id:"xk1",part:9,cls:2,tools:"kpb",strict:true,evmax:6,title:"Desafío de teclas",t3:240,t2:420,levels:[
+   {title:"El caminito",rows:["R..#","##.#","##.E"],sol:"d:d r:r"},
+   {title:"Pintando",rows:["#####","RXXXE","#####"],sol:"r:r s:p"},
+   {title:"Pintar y bailar",rows:["R.V.","###X","E.V."],sol:"d:d l:l r:r s:p w:b"}]},
+ {id:"xk2",part:10,cls:2,tools:"kpb",strict:true,evmax:6,title:"Desafío de llaves y portales",t3:270,t2:480,levels:[
+   {title:"La puerta",rows:["...E.","##.#.",".##OK","R#k##","...O."],sol:"u:u d:d l:l r:r"},
+   {title:"El portal",rows:[".#.O...",".###.#E","O#.k##.",".#.#.#.",".KR#..."],sol:"u:u d:d l:l r:r"},
+   {title:"Todo junto",rows:[".#E...O",".###.#.","..O.##.","K###k##","...R..."],sol:"u:u d:d l:l r:r"}]},
+ {id:"xk3",part:11,cls:2,tools:"kpb",strict:true,evmax:6,title:"Desafío de energía",t3:360,t2:600,levels:[
+   {title:"Cuidá la energía",energy:15,rows:[".E.B#..",".#.###O","...O##.","####B#.","k..R..K"],sol:"u:u d:d l:l r:r"},
+   {title:"Dos baterías",energy:17,rows:["..O.#..","K#####.",".RB#..E",".#B#.#.",".k#O.#."],sol:"u:u d:d l:l r:r"},
+   {title:"El final",energy:13,rows:[".#.....","E#####.","...#K.O",".#.#.##","...#..B","O#.#.#.",".B#k..R"],sol:"u:u d:d l:l r:r"}]}]};
 /* ===== Eventos (fin) ===== */
 /* orden: por número de parte (Secuencia, Pintar, Bailar, Repetir, Funciones, Si, Si avanzado, Si no); el sort es estable */
 const byPart=(a,b)=>a.part-b.part;
@@ -401,6 +536,7 @@ CHALLENGES.push(
    {title:"Esquina doble",max:13,reveal:true,sol:"r r ?x(p) !(t) d ?x(p) !(t) d",worlds:[["R.X","##Y","##E"],["R.A","##X","##E"],["R.M","##A","##E"]]}]});
 CHALLENGES.forEach(c=>c.levels.forEach(m=>{ if(m.worlds) m.rows=m.worlds[0]; if(c.conds) m.conds=c.conds; if(c.norep) m.norep=true; }));
 /* ===== Condicionales (fin) ===== */
+CHALLENGES.push(...EV_CHALLENGES.map(evChallenge));
 CHALLENGES.sort(byPart);
 CHALLENGES.forEach(ch=>ch.levels.forEach((m,i)=>Object.assign(m,{id:ch.id+"-"+(i+1),num:i+1,cls:ch.cls,part:ch.part,tools:ch.tools,strict:!!ch.strict,ch:ch.id})));
 /* edición chicos (?chicos, 6 a 8 años): solo estos niveles (Secuencia 3,4,5,6,7,9, Pintar 4 a 8, Bailar menos el más largo, y de
@@ -514,12 +650,12 @@ function kidsLevel(id){ const m=KIDS_PARTS.missions.find(x=>x.id===id), g=m&&KID
   MISSIONS.push(...reviewLevels(pool,REVIEW_NORMAL.slice(0,6),"TA",12),...reviewLevels(pool,REVIEW_NORMAL.slice(6),"TB",13));
   PARTS.sort((a,b)=>a.id-b.id); GROUPS.sort(byPart); MISSIONS.sort(byPart); numberMissions(); setWorlds(NORMAL_WORLDS);
   PARTS.forEach(p=>{ NORMAL_COUNT[p.id]=MISSIONS.filter(m=>m.part===p.id).length; }); }
-/* mundos de chicos: el 3 es Portales (no tienen condicionales) y Eventos queda bloqueado (todavía no tiene niveles acá) */
+/* mundos de chicos: el 3 es Portales (no tienen condicionales); Eventos tiene sus propias partes (KIDS_EV) */
 export const KIDS_WORLDS=[
  {id:1,theme:"seq",title:"Secuencia",sub:"el robot sigue tus órdenes, paso a paso",c:"#3B82F0",l:"#DCE9FF",parts:[1,2,3]},
  {id:2,theme:"opt",title:"Optimización",sub:"menos bloques con repetir",c:"#FF9A2E",l:"#FFE2C2",parts:[4]},
  {id:3,theme:"portal",title:"Portales",sub:"portales, llaves y puertas",c:"#06B6D4",l:"#CFF6FC",parts:[5,6,6.5]},
- {id:4,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[],lock:true},
+ {id:4,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[9,10,11]},
  {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#F5B800",l:"#FFF3C4",parts:[12,13,14],lock:true}];
 export const KIDS={missions:["a3","a4","b1","b2","b3","c1","h1","h2","h3","h4","h5","l1","l2","m1","m2","m3","w1","w2","d1","d2","d3","d4","f2","r2","r4","r5"],need:{B:4,C:10,H:0,F:8,R:10},extra:30};
 /* edición activa: "normal", "chicos" (applyKids) o "python" (applyPython). selfTest la mira para sus reglas */
@@ -540,6 +676,10 @@ export function applyKids(){
   KIDS_CHALLENGES.forEach(ch=>{ const i=CHALLENGES.findIndex(c=>c.id===ch.id); if(i<0) return;
     ch.levels.forEach((m,j)=>Object.assign(m,{id:ch.id+"-"+(j+1),num:j+1,cls:ch.cls,part:ch.part,tools:ch.tools,strict:!!ch.strict,ch:ch.id}));
     CHALLENGES[i]=ch; });
+  /* Eventos: sus propias partes 9, 10 y 11 (las del juego normal ya salieron arriba) sus desafíos y su robot: 4 lugares, después 5 y 6, 1 acción */
+  PARTS.push(...KIDS_EV.parts); GROUPS.push(...KIDS_EV.groups); MISSIONS.push(...KIDS_EV.missions.map(m=>evLevel(m,KIDS_EV.groups)));
+  KIDS_EV.challenges.forEach(ch=>{ evChallenge(ch).levels.forEach((m,j)=>Object.assign(m,{id:ch.id+"-"+(j+1),num:j+1,cls:ch.cls,part:ch.part,tools:ch.tools,strict:!!ch.strict,ch:ch.id})); CHALLENGES.push(ch); });
+  Object.assign(EVR,{cap0:4,max:6,cap:[["kv15",5],["kv19",6]],acts:[]});
   /* repasos de «Tu mundo»: 5 niveles por parte (menos que en el juego normal) */
   PARTS.push(...REVIEW_PARTS.map(p=>({...p}))); GROUPS.push(...REVIEW_GROUPS.map(g=>({...g})));
   MISSIONS.push(...reviewLevels(MISSIONS.slice(),REVIEW_KIDS.slice(0,5),"TA",12),...reviewLevels(MISSIONS.slice(),REVIEW_KIDS.slice(5),"TB",13));
@@ -950,7 +1090,7 @@ const partRow=p=>({id:p.id,title:p.title,extra:!!p.extra});
 const KIDS_GRPS=new Set([...MISSIONS.filter(m=>KIDS.missions.includes(m.id)).map(m=>m.grp),...KIDS_EXTRA.filter(x=>KIDS.missions.includes(x.m.id)).map(x=>x.m.grp)]);
 export const EDITION_PARTS={
   normal:PARTS.map(partRow),
-  chicos:PARTS.filter(p=>p.studio||GROUPS.some(g=>g.part===p.id&&KIDS_GRPS.has(g.id))).map(partRow).concat(KIDS_PARTS.parts.map(partRow),REVIEW_PARTS.map(partRow)),
+  chicos:PARTS.filter(p=>p.studio||GROUPS.some(g=>g.part===p.id&&KIDS_GRPS.has(g.id))).map(partRow).concat(KIDS_PARTS.parts.map(partRow),KIDS_EV.parts.map(partRow),REVIEW_PARTS.map(partRow)),
   python:[...PY_PARTS,...REVIEW_PARTS,STUDIO_PART].map(partRow)};
 /* oculta partes de la edición activa. Las que dependían de una oculta pasan a pedir lo que pedía ella (no quedan trabadas).
    mark (modo profe): no saca nada, solo marca p.hidden para mostrar «oculta» en el menú */

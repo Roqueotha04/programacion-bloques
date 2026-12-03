@@ -2,12 +2,12 @@
 /* Código extraído del juego original. No reescribir en React. */
 "use client";
 
-import { WORLDS, PARTS, GROUPS, MISSIONS, CHALLENGES, CLASS_CODES, applyKids, applyPython, hideParts, pyHiddenFix, EDITION_PARTS, ED, EV_CAP, EV_CAP_MAX, evCapOf } from "./data";
+import { WORLDS, PARTS, GROUPS, MISSIONS, CHALLENGES, CLASS_CODES, applyKids, applyPython, hideParts, pyHiddenFix, EDITION_PARTS, ED, EVR, evCapOf, evActsOf } from "./data";
 import {
   ACTS, DIRS, MAXSTEPS, MAXACT, countProgram, hasCall, parseSol, cellColor, cellsOf, sense, pickWorlds, worldMap, countB, countBlocks, find,
   fmtTime, goalLeft, goalMet, groupState, hasE, hasRepeat, hasRepeatAll, limitFor, maxStars, optFor, starsAdv, starsPy,
   chOf, gateTxt, partDone, partName, selfTest, shortest, starsFor, startState, timeStars,
-  tryAct, tryMove, walk, inlineCalls, EVMAX, DOORS, MULTI, multiCells, studioCheck,
+  tryAct, tryMove, walk, inlineCalls, drain, tired, DOORS, MULTI, multiCells, studioCheck,
 } from "./engine";
 import { parsePy, pyWalk, pyLines, pyMissing, PY_REQ_TIP, blocksToPy, pyHTML, pyExprText, pyCondText, PY_COLORS, pyName, toolPy, pyDefToBlocks } from "./python";
 import { freshSave, isKids, isProfe, isPython, saveKey } from "./save";
@@ -53,8 +53,17 @@ export function boot(hidden?: Record<string, number[]>) {
   if(!Array.isArray(SAVE.toolbox)) SAVE.toolbox=[]; /* caja de funciones (edición Python): guardados viejos no la tienen */
   SAVE.studio=SAVE.studio.filter(l=>l&&Array.isArray(l.rows)&&l.rows.length&&typeof l.rows[0]==="string").slice(0,5);
   if(!SAVE.robot||!Array.isArray(SAVE.robot.ev)) SAVE.robot={ev:[]}; /* robot de eventos */
-  SAVE.robot.ev=SAVE.robot.ev.slice(0,EV_CAP_MAX).map(x=>x&&typeof x==="object"&&Array.isArray(x.body)?{key:x.key||null,body:x.body.slice(0,1)}:null).filter(Boolean);
-  const evCap=()=>PROFE?EV_CAP_MAX:evCapOf(SAVE.stars); /* lugares del robot (?profe: todos) */
+  SAVE.robot.ev=SAVE.robot.ev.slice(0,EVR.max).map(x=>x&&typeof x==="object"&&Array.isArray(x.body)?{key:x.key||null,body:x.body.slice(0,3)}:null).filter(Boolean);
+  /* chicos: el robot trae la flecha derecha armada de ejemplo (una sola vez; después se puede cambiar o quitar) */
+  function seedRobot(){ if(ED.kind!=="chicos"||SAVE.robot.seeded) return; if(!SAVE.robot.ev.length) SAVE.robot.ev.push({key:"r",body:[{t:"move",dir:"r"}]}); SAVE.robot.seeded=true; }
+  seedRobot();
+  const evCap=()=>PROFE?EVR.max:evCapOf(SAVE.stars); /* lugares del robot (?profe: todos) */
+  const evActs=()=>PROFE?Math.max(1,...EVR.acts.map(x=>x[1])):evActsOf(SAVE.stars); /* acciones por evento ya ganadas */
+  /* dentro de un nivel hay al menos los lugares que el nivel necesita (si el profe ocultó la parte que los daba, nadie queda trabado) y las
+     acciones por evento son las del nivel */
+  const inLevel=()=>RB.modal&&SCREEN==="game"&&G&&G.ev;
+  const slotsNow=()=>inLevel()?Math.max(evCap(),G.map.evmax):evCap();
+  const actsNow=()=>inLevel()?G.map.acts||1:evActs();
   const PW={r:{name:"Derecha",blk:{t:"move",dir:"r"}},l:{name:"Izquierda",blk:{t:"move",dir:"l"}},u:{name:"Arriba",blk:{t:"move",dir:"u"}},d:{name:"Abajo",blk:{t:"move",dir:"d"}},p:{name:"Pintar",blk:{t:"paint"}},b:{name:"Bailar",blk:{t:"dance"}}};
   const clone=o=>JSON.parse(JSON.stringify(o));
   SAVE.codes=SAVE.codes.map(c=>c===3?4:c); /* Repetir pasó de la parte 3 a la 4: el código ya ingresado sigue valiendo */
@@ -113,7 +122,7 @@ export function boot(hidden?: Record<string, number[]>) {
   const skinOwned=s=>SAVE.owned.includes(s.id)||(!!s.secret&&secretOk(s));
   const lockedSecrets=()=>SKINS.filter(s=>s.secret&&!skinOwned(s));
   const secretMsgs=before=>before.filter(skinOwned).map(s=>`<div class="unl">${ICO.unlock()} ¡Ganaste un robot secreto: ${s.name}! Buscalo en el taller</div>`).join("");
-  const EXPR=["wow","sorpresa","triste"];
+  const EXPR=["wow","sorpresa","triste","cansado"];
   const FACES=[{id:"normal",name:"Normal",price:0},{id:"guino",name:"Guiño",price:8},{id:"enojado",name:"Enojado",price:12},{id:"cool",name:"Cool",price:16}];
   function robotSVG(o){
     o=Object.assign({skin:SAVE.skin,color:SAVE.color,body:SAVE.body,face:SAVE.face},o||{});
@@ -133,6 +142,7 @@ export function boot(hidden?: Record<string, number[]>) {
     if(f==="wow") pupils=[-9,9].map(x=>`<polygon points="${starPts(7.5,x,-10)}" fill="#FFC21A" stroke="#FFF3C4" stroke-width="1"/>`).join(""), mouth=`<path d="M-9 8 Q0 20 9 8Z" fill="${m}" stroke="${m}" stroke-width="2" stroke-linejoin="round"/><path d="M-4 13 Q0 16 4 13" fill="#FF8FB3"/>`;
     if(f==="sorpresa") pupils=`<circle cx="-9" cy="-10" r="6.5" fill="#57E1FF"/><circle cx="9" cy="-10" r="6.5" fill="#57E1FF"/><circle cx="-7" cy="-12" r="2" fill="#fff"/><circle cx="11" cy="-12" r="2" fill="#fff"/>`, mouth=`<ellipse cx="0" cy="12" rx="4.5" ry="5.5" fill="${m}"/>`;
     if(f==="triste") pupils=`<path d="M-15 -19 L-5 -15 M15 -19 L5 -15" stroke="#57E1FF" stroke-width="2.3" stroke-linecap="round"/>`+eye(-13,-12,8,8)+eye(5,-12,8,8)+`<circle cx="-15" cy="-1" r="2.4" fill="#57E1FF" opacity=".9"/>`, mouth=`<path d="M-6 15 Q0 9 6 15" stroke="${m}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    if(f==="cansado") pupils=`<path d="M-14 -9 H-4 M4 -9 H14" stroke="#57E1FF" stroke-width="3.2" stroke-linecap="round"/><path d="M-14 -15 L-4 -13 M14 -15 L4 -13" stroke="#57E1FF" stroke-width="1.8" stroke-linecap="round"/><path d="M23 -22 q5 8 0 10 q-5 -2 0 -10z" fill="#8FD3FF"/>`, mouth=`<ellipse cx="0" cy="13" rx="5" ry="3.5" fill="${m}"/>`;
     let back="", front="";
     const antenna=`<line x1="0" y1="-31" x2="0" y2="-40" stroke="${k}" stroke-width="2.5" stroke-linecap="round"/><circle cx="0" cy="-43" r="5" fill="${l}" ${sw}/>`;
   
@@ -581,7 +591,7 @@ export function boot(hidden?: Record<string, number[]>) {
         h+=`</div></section>`;
       }
       if(worldParts(W.id).some(P=>P.extra)) h+=advHTML(W.id);
-      if(W.theme==="ev"&&ED.kind==="normal") h=robotPanelHTML()+h;
+      if(W.theme==="ev"&&ED.kind!=="python") h=robotPanelHTML()+h;
       HW[W.id]=h; }
     i=0; renderWorlds(HW);
   
@@ -598,9 +608,6 @@ export function boot(hidden?: Record<string, number[]>) {
   }
   
   /* pantalla de mundos (WORLD=null) o página del mundo elegido */
-  const SOON_EV=`<section class="soonev"><div class="evpad"><span class="ek u">${ICO.arrow("u")}</span><span class="ek l">${ICO.arrow("l")}</span><span class="ek d">${ICO.arrow("d")}</span><span class="ek r">${ICO.arrow("r")}</span></div>`+
-    `<div class="evtxt"><span class="evtag">Próximamente</span><h3>Eventos con flechas</h3><p>Cada flecha va a tener su propio programa. El robot junta cosas, las guarda en el inventario y termina cruzando un portal.</p>`+
-    `<div class="evinv"><i></i><i></i><i></i><i></i></div></div><div class="evportal"></div></section>`;
   /* carrusel: un mundo por vez, con su número, su dibujo y flechas (o deslizar / flechas del teclado) */
   function renderWorlds(HW){
     CAR=Math.max(0,Math.min(CAR,WORLDS.length-1));
@@ -619,7 +626,7 @@ export function boot(hidden?: Record<string, number[]>) {
       `<div class="cardots">${WORLDS.map((W,k)=>`<button class="cdot" data-k="${k}" aria-label="Mundo ${W.id}: ${W.title}"></button>`).join("")}</div>`;
     carGo(CAR,true);
     if(typeof WORLD==="number"){ const W=WORLDS.find(w=>w.id===WORLD);
-      $("parts").innerHTML=`<section class="wbanner"><h2>${W.title}</h2><span>${W.sub}</span></section>`+(HW[WORLD]||"")+(W.theme==="ev"?SOON_EV:""); }
+      $("parts").innerHTML=`<section class="wbanner"><h2>${W.title}</h2><span>${W.sub}</span></section>`+(HW[WORLD]||""); }
   }
   const CHEV=`<svg viewBox="0 0 40 64"><path d="M8 6 L33 32 L8 58" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   function carGo(k,quiet){ const n=WORLDS.length; k=Math.max(0,Math.min(n-1,k)); if(!quiet&&k!==CAR) SND.pick(); CAR=k;
@@ -682,9 +689,23 @@ export function boot(hidden?: Record<string, number[]>) {
   function openModal(html){ closeModal();
     const d=document.createElement("div"); d.id="modal"; d.className="mback";
     d.innerHTML=`<div class="mbox" role="dialog" aria-modal="true">${html}</div>`; document.body.appendChild(d);
-    d.addEventListener("click",e=>{ if(e.target===d) closeModal(); }); return d; }
+    d.addEventListener("click",e=>{ if(e.target===d&&!d.dataset.lock) closeModal(); }); return d; }
   function closeModal(){ const d=$("modal"); if(d) d.remove(); }
-  addEventListener("keydown",e=>{ if(e.key==="Escape") closeModal(); });
+  addEventListener("keydown",e=>{ if(e.key==="Escape"&&!($("modal")&&$("modal").dataset.lock)) closeModal(); });
+  /* eventos: el robot ganó lugares o acciones. Una ventana grande que no se cierra tocando afuera ni con Esc, y cuyo botón tarda un momento en
+     activarse, para que se lea. «¡Vamos a usarlo!» pasa al nivel siguiente (si sigue en el que ganó) y abre «Mi robot» */
+  function evUnlockModal(map,nextId,capB,cap,actB,acts){
+    const nc=cap-capB, na=acts-actB, here=()=>SCREEN==="game"&&G&&G.map===map, next=()=>(here()||(!map&&SCREEN==="menu"))&&nextId&&MISSIONS.find(m=>m.id===nextId), use=!!(next()||(SCREEN==="game"&&G&&G.ev&&!here()));
+    const slots=nc>0?`<div class="unslots">${Array.from({length:cap},(_,i)=>i<capB?`<i class="uns">✓</i>`:`<i class="uns new" style="--i:${i-capB}">＋<small>¡Nuevo!</small></i>`).join("")}</div>`:"";
+    const seq=na>0?`<div class="unseq"><span class="kcap">?</span>${arwSVG("r")}${Array.from({length:acts},(_,i)=>i<actB?`<i class="uns">${arwSVG("r")}</i>`:`<i class="uns new" style="--i:${i-actB}">${arwSVG("u")}<small>¡Nuevo!</small></i>`).join("")}</div>`:"";
+    const title=nc>0?(nc===1?"¡Ganaste un lugar nuevo!":`¡Ganaste ${nc} lugares nuevos!`):"¡Tus teclas hacen más cosas!";
+    const txt=(nc>0?`<p>Tu robot ahora escucha hasta <b>${cap} eventos</b>.</p>${slots}<p>Tocá <b>«Mi robot»</b> y usá <b>«＋ Agregar evento»</b> para sumar una tecla.</p>`:"")+
+      (na>0?`<p>Ahora cada tecla puede hacer hasta <b>${acts} acciones</b> seguidas.</p>${seq}<p>En <b>«Mi robot»</b> tocá el <b>＋</b> al lado de una acción para sumar otra.</p>`:"");
+    const d=openModal(`<span class="mico">${ICO.robot()}</span><h2>${title}</h2>${txt}<div class="mbtns">${use?`<button class="mbtn alt" data-later disabled>Después</button><button class="mbtn" data-go disabled>¡Vamos a usarlo!${ICO.next()}</button>`:`<button class="mbtn" data-later disabled>¡Entendido!</button>`}</div>`);
+    d.dataset.lock="1"; d.querySelector(".mbox").classList.add("unbox"); SND.unlock(); confetti();
+    setTimeout(()=>d.querySelectorAll(".mbtn").forEach(b=>b.disabled=false),1500);
+    d.querySelector("[data-later]").onclick=closeModal;
+    const go=d.querySelector("[data-go]"); if(go) go.onclick=()=>{ const n=next(); closeModal(); if(n){ stopRun(); startPlay(n); } if(SCREEN==="game"&&G.ev) openRobotModal(); }; }
   /* al terminar el último nivel de una parte: invitar a jugar su desafío */
   function chModal(ch){
     const more=PARTS.some(p=>p.after.includes(ch.part));
@@ -793,7 +814,7 @@ export function boot(hidden?: Record<string, number[]>) {
   
     if(!b.classList.contains("ask")){ b.classList.add("ask"); b.innerHTML=ICO.trash("#fff")+"¿Seguro? Tocá otra vez"; SND.nope(); resetT=setTimeout(resetResetBtn,4000); return; }
   
-    SAVE=FRESH(); applyProfe(); persist(); for(const k in PROGS) delete PROGS[k]; for(const k in FUNCS) delete FUNCS[k]; for(const k in FST) delete FST[k]; for(const k in NAMES) delete NAMES[k]; for(const k in PYCODE) delete PYCODE[k];
+    SAVE=FRESH(); seedRobot(); applyProfe(); persist(); for(const k in PROGS) delete PROGS[k]; for(const k in FUNCS) delete FUNCS[k]; for(const k in FST) delete FST[k]; for(const k in NAMES) delete NAMES[k]; for(const k in PYCODE) delete PYCODE[k];
 
     resetResetBtn(); renderMenu(); SND.trash(); toast(ICO.robot(),"Progreso borrado. ¡A empezar de nuevo!"); }
   
@@ -880,7 +901,8 @@ export function boot(hidden?: Record<string, number[]>) {
   
   function startPlay(map){
   
-    PROGS[map.id]=PROGS[map.id]||[];
+    /* eventos: «escuchar eventos» ya viene puesto la primera vez (se puede sacar) */
+    PROGS[map.id]=PROGS[map.id]||(map.ev?[{t:"listen"}]:[]);
     /* funciones: tools «f» (1 función, 2 si el mapa dice fns:2); pre: cuerpos ya armados */
     const fids=(map.tools??"r").includes("f")?(map.fns===2?["A","B"]:["A"]):[];
     if(!FUNCS[map.id]){ FUNCS[map.id]={}; NAMES[map.id]={...(map.names||{})}; fids.forEach(f=>{ FUNCS[map.id][f]=map.pre&&map.pre[f]?parseSol(map.pre[f]):[]; }); } /* names: nombre de las funciones que arma el nivel */
@@ -896,7 +918,8 @@ export function boot(hidden?: Record<string, number[]>) {
     G={map,rows:map.rows,n:map.rows.length,m:map.rows[0].length,nB:countB(map.rows),nX:cellsOf(map.rows,"X").length,nV:cellsOf(map.rows,"V").length,nM:multiCells(map.rows).length,
   
        prog:PROGS[map.id],funcs:FUNCS[map.id],names:NAMES[map.id],fids,fn:fids.length>0,dyn,act:FST[map.id].act,src:FST[map.id].src,edit:FST[map.id].edit,pre:Object.keys(map.pre&&typeof map.pre==="object"?map.pre:{}),lock:map.lock||[],run:0,busy:false,ctx:null,S,tools,rep:tools.includes("r"),opt,max:limitFor(map,opt),hint:false,
-       ev:!!map.ev,free:!!map.ev,capture:null,keys:map.keys?[...map.keys]:[],evs:{},evEdit:{},evUse:0,listen:false,live:false,pn:0,kq:Promise.resolve()}; /* eventos: teclas del nivel, sus bloques (evs), si espera teclas (listen) y cuántas acciones hizo (pn) */
+       ev:!!map.ev,free:!!map.ev,capture:null,keys:map.keys?[...map.keys]:[],evs:{},evEdit:{},evUse:0,listen:false,live:false,pn:0,kq:Promise.resolve()}; /* eventos: teclas del nivel, sus bloques (evs), si espera teclas (listen), cuántas acciones hizo (pn), toques usados (pr) y eventos que corrieron (fired) */
+    G.pr=0; G.fired=new Set();
   
     /* mundos: wm = mapa del mundo que se está jugando, worlds = filas de los mundos de este intento, wi = mundo actual (null si no corre) */
     G.tries=0; G.pathLen=(shortest(map,S)||[]).length; /* adv: intentos fallidos y largo del camino más corto, para las estrellas */
@@ -911,7 +934,7 @@ export function boot(hidden?: Record<string, number[]>) {
 
 
     if(G.ev) syncEvs(); /* los eventos son del robot: se cargan de SAVE.robot */
-    $("robotBtn").classList.toggle("hidden",!G.ev); $("toolboxBtn").classList.toggle("hidden",!G.tb); $("fcount").classList.toggle("hidden",!G.dyn);
+    $("robotBtn").classList.toggle("hidden",!G.ev); $("count").classList.toggle("hidden",G.ev); /* eventos: los bloques son del robot, no se cuentan arriba */ $("toolboxBtn").classList.toggle("hidden",!G.tb); $("fcount").classList.toggle("hidden",!G.dyn);
     setTop(map.num||ICO.pencil(),map.ch?`Desafío · Nivel ${map.num} de 3`:map.title); renderTopStars();
 
     $("hintBtn").classList.toggle("hidden",!!map.ch||!!map.need||!!map.worlds||map.cls===3||G.py||G.ev); $("stepBtn").classList.toggle("hidden",G.ev); $("pauseBtn").classList.toggle("hidden",G.ev); $("pauseBtn").disabled=true; renderKeypad();
@@ -923,11 +946,12 @@ export function boot(hidden?: Record<string, number[]>) {
     if(map.ch&&map.num===1){ const ch=CHALLENGES.find(c=>c.id===map.ch);
   
       say("",ICO.clock(),"El reloj mide cuánto tardás",`3 estrellas: menos de ${fmtTime(ch.t3)} · 2 estrellas: menos de ${fmtTime(ch.t2)}`); }
-    else if(map.tip) say("",G.py?ICO.code("#3776AB"):G.fun?(/[kjc]/.test(map.rows.join(""))&&!/[OU]/.test(map.rows.join(""))?ICO.key("#B98500"):ICO.portal("#06B6D4")):ICO.blocks(),map.tip[0],map.tip[1]+(map.goal?` · Meta: ${map.goal} líneas`:""));
+    else if(map.tip) say("",G.py?ICO.code("#3776AB"):G.fun?(/[kjc]/.test(map.rows.join(""))&&!/[OU]/.test(map.rows.join(""))?ICO.key("#B98500"):ICO.portal("#06B6D4")):ICO.blocks(),map.tip[0],map.tip[1]+(map.goal&&!map.ev?` · Meta: ${map.goal} líneas`:""));
     else if(G.py&&map.worlds) say("",ICO.ifq("#6366F1"),"¡El mapa cambia!",`Tu programa tiene que funcionar en todos los mapas: usá si color == … · Normal: de a uno · Doble: todos a la vez${map.goal?` · Meta: ${map.goal} líneas`:""}`);
     else if(G.py&&G.pick) say("",ICO.code("#3776AB"),"¡Armá el programa en Python!","En cada línea elegí la orden · ＋ agrega una línea · Ir para probar");
     else if(G.py) say("",ICO.code("#3776AB"),"¡Escribí el programa en Python!","Tocá un comando de la izquierda para agregarlo · Ir para probar");
 
+    else if(map.ev) say("",ICO.robot(),"Tu robot espera tus teclas",map.energy?"Cuidá la energía: las baterías la llenan":map.presses?`Tenés ${map.presses} toques: hacé que cada uno rinda`:"Revisá «Mi robot», tocá Ir y apretá tus teclas");
     else if(map.adv) say("",ICO.blocks(),"¡Una función que se llama a sí misma!",`Creá tu función y llamala adentro de ella misma: se repite hasta llegar a la estrella${G.nX||G.nV?" · Pintá las rojas y bailá en las verdes":""} · ${lim}`);
     else if(map.worlds) say("",ICO.ifq("#6366F1"),"¡El mapa cambia!",`Tu programa tiene que funcionar en todos los mapas · Normal: de a uno · Doble: todos a la vez · ${lim}`);
     else if((G.nV||G.nX)&&!tools.includes("i")&&!tools.includes("n")) say("",ICO.music("#11986A"),G.nX?"Pintá las rojas y bailá en las verdes":G.nV>1?"¡Bailá en las celdas verdes!":"¡Bailá en la celda verde!",`Después, a la estrella${map.cls===2?" · "+lim:""}`);
@@ -1073,7 +1097,7 @@ export function boot(hidden?: Record<string, number[]>) {
   function resetRobot(){
     if(G.worlds&&!G.keepW&&!isMulti()){ const back=G.wi>0; G.wi=null; if(back) return setWorld(0); }
     if(isMulti()&&G.B){ G.wm=G.B[0].wm; G.rows=G.B[0].rows; } /* después de una falla en otro mapa, se vuelve al mapa 1 */
-    G.S=startState(G.wm); G.trail=0; G.lastGot=null; clearHint(); G.listen=false; G.live=false; keypadState();
+    G.S=startState(G.wm); G.trail=0; G.lastGot=null; clearHint(); G.listen=false; G.live=false; G.pr=0; G.fired=new Set(); keypadState(); renderPresses();
   
     $("gBoard").querySelectorAll(".cell").forEach(el=>el.classList.remove("trail","got","flash","pnt","danced","flipped","scorch","open","warping","nokey"));
   
@@ -1083,7 +1107,7 @@ export function boot(hidden?: Record<string, number[]>) {
   
     document.querySelectorAll("#canvas .running, #canvas .yes, #canvas .nope").forEach(b=>b.classList.remove("running","yes","nope"));
   
-    $("bot").dataset.look="r"; $("bot").classList.remove("happy","shake","moving","boogie","flip","pen","boom","dizzy","warpout","warpin","haskey"); setFace(null); $("bot").querySelectorAll(".dz").forEach(e=>e.remove()); $("gBoard").classList.remove("kaboom"); placeNow();
+    $("bot").dataset.look="r"; $("bot").classList.remove("happy","shake","moving","boogie","flip","pen","boom","dizzy","warpout","warpin","haskey","tired"); setFace(null); $("bot").querySelectorAll(".dz,.zz").forEach(e=>e.remove()); $("gBoard").classList.remove("kaboom"); placeNow();
     pyMark(null);
     if(isMulti()&&G.B) G.B.forEach(resetB);
   
@@ -1093,6 +1117,8 @@ export function boot(hidden?: Record<string, number[]>) {
   
     let h="";
   
+    /* energía (eventos): barra con lo que le queda a GENI; con 3 o menos avisa */
+    if(G.map.energy){ const n=Math.max(0,G.S.en), N=G.map.energy; h+=`<span class="chip energy${n<=3?" low":""}"><b>Energía</b><span class="ebar"><i style="width:${Math.round(n*100/N)}%"></i></span>${n} / ${N}</span>`; }
     if(G.nB){ const got=G.S.got.length, up=G.lastGot!=null&&got>G.lastGot; G.lastGot=got;
   
       h+=`<span class="chip${got>=G.nB?" full":""}${up?" bump":""}">${Array.from({length:G.nB},(_,i)=>`<span class="bslot${i<got?" on":""}">${batSVG()}</span>`).join("")} ${got} / ${G.nB}</span>`; }
@@ -1308,9 +1334,11 @@ export function boot(hidden?: Record<string, number[]>) {
   function fnsHTML(){ if(!G.fn) return "";
     if(!G.dyn) return `<div class="fns"><h5>Mis funciones</h5>${G.act.map(fnBoxHTML).join("")}</div>`;
     return `<div class="fns"><h5>Mis funciones</h5>${G.act.length?G.act.map(fnBoxHTML).join(""):`<div class="fnempty">Todavía no tenés ninguna función.<br>Agregá una nueva o usá una de tu caja.</div>`}${addFnHTML(false)}</div>`; }
-  /* eventos: cada «al apretar» cuenta 1 y cada acción de su pila otro */
-  const evUsed=()=>G.ev?Object.values(G.evs).reduce((a,e)=>a+1+countBlocks(e.body),0):0;
-  function used(){ return countProgram(G.prog,G.funcs)+1+evUsed()-G.prog.filter(b=>b.t==="listen").length; } /* «escuchar eventos» no cuenta como bloque */
+  function used(){ return countProgram(G.prog,G.funcs)+1-G.prog.filter(b=>b.t==="listen").length; } /* «escuchar eventos» no cuenta como bloque */
+  /* eventos: para las estrellas cuentan «al tocar» y solo los eventos que se apretaron (cada uno 1 + sus acciones): lo que el robot tenga
+     de otros niveles no resta */
+  const evBodyOf=e=>e.body.slice(0,G.map.acts||1);
+  const evStarCount=()=>used()+[...G.fired].reduce((a,id)=>a+(G.evs[id]?1+evBodyOf(G.evs[id]).length:0),0);
   
   /* edición Python: debajo de los bloques, el mismo programa escrito en Python («al tocar» es main) */
   function mirrorHTML(){ if(!PY_ED) return "";
@@ -1608,10 +1636,9 @@ export function boot(hidden?: Record<string, number[]>) {
   function newBlock(kind){ return kind.startsWith("call:")?{t:"call",f:kind[5]}:kind==="listen"?{t:"listen"}:kind==="rep"?{t:"repeat",n:2,body:[]}:kind.startsWith("ev:")?{t:"evnew",key:kind.slice(3)}:kind==="if"?{t:"if",c:G.conds[0],body:[]}:kind==="else"?{t:"else",body:[]}:ACTS[kind]?{t:kind}:{t:"move",dir:kind}; }
   
   /* ---------- eventos: bloques de inicio en la zona «Mis eventos» ---------- */
-  /* en un nivel de eventos: la pila de un evento (@u, @d...) tiene hasta EVMAX acciones sueltas (sin anidar); en la raíz («al tocar») solo acciones */
-  function evOk(block,f,path){ if(!G.ev) return true; if(block.t==="evnew") return false;
-    if(f&&f[0]==="@") return G.evEdit[f.slice(1)]&&getList(f,[]).length<EVMAX&&!path.length;
-    if(f||path.length) return false;
+  /* en un nivel de eventos: la pila de un evento (@u, @d...) no recibe bloques (se arma en «Mi robot»); en la raíz («al tocar») solo acciones */
+  function evOk(block,f,path){ if(!G.ev) return true; if(block.t==="evnew"||f||path.length) return false;
+    if(G.map.presses&&block.t!=="listen") return false; /* combos: en «al tocar» solo «escuchar eventos», si no se esquiva el tope de toques */
     return block.t==="listen"?!G.prog.some(b=>b.t==="listen"):["move","paint","dance","flip"].includes(block.t); }
   const evEl=k=>document.querySelector(`#canvas .evt[data-ev="${k}"]`);
   /* agrega el evento de la tecla key al final de «Mis eventos». Libre: id nuevo y sin tecla («?»): se elige tocándolo */
@@ -1624,7 +1651,7 @@ export function boot(hidden?: Record<string, number[]>) {
   const PICK=["u","d","l","r","s","k:w","k:a","k:s","k:d","k:q","k:e","k:z","k:x"];
   function closeKeyMenu(){ const m=$("kmenu"); if(m) m.remove(); if(G) G.capture=null; }
   /* eventos del robot: G.evs son los mismos objetos de SAVE.robot (id «e1»… = lugar 1…). Solo van los que tienen tecla y entran en el nivel */
-  function syncEvs(){ G.evs={}; G.evEdit={}; G.evUse=Math.min(evCap(),G.map.evmax||evCap());
+  function syncEvs(){ G.evs={}; G.evEdit={}; G.evUse=G.map.evmax;
     SAVE.robot.ev.forEach((s,i)=>{ if(s&&s.key&&i<G.evUse) G.evs["e"+(i+1)]=s; }); }
 
   /* ================= taller de eventos (pantalla propia) =================
@@ -1642,33 +1669,40 @@ export function boot(hidden?: Record<string, number[]>) {
   const keyHTML=k=>KROT[k]!==undefined?arwSVG(k):escH(keyLabel(k));
   const pwIcon=id=>id==="p"?ICO.brush("#fff"):id==="b"?ICO.music("#fff"):arwSVG(id);
   const pwOf=b=>b.t==="move"?b.dir:b.t==="paint"?"p":"b";
-  const evAct=s=>s.body.length?pwOf(s.body[0]):null;
-  const evCount=()=>Math.min(SAVE.robot.ev.length,evCap());
+  /* chips de las acciones de un evento, en orden; las que el nivel no usa (de max en adelante) van apagadas */
+  const actsHTML=(body,cls,max=3)=>body.map((b,i)=>`<span class="${cls}${i>=max?" extra":""}">${pwIcon(pwOf(b))}<b>${PW[pwOf(b)].name}</b></span>`).join("");
+  const evCount=()=>Math.min(SAVE.robot.ev.length,slotsNow());
+  /* el evento del lugar i usa la tecla k: si la tenía un lugar que acá no se usa (de use en adelante), se la libera */
+  function setSlotKey(i,k){ SAVE.robot.ev.forEach((x,j)=>{ if(x&&j!==i&&x.key===k) x.key=null; }); SAVE.robot.ev[i].key=k; }
+  const keyTaken=(i,k,use)=>SAVE.robot.ev.some((x,j)=>x&&j<use&&j!==i&&x.key===k);
   function openBench(from,slot){ if(SCREEN==="game") stopRun(); RB.from=from; RB.modal=false; RB.key=null; RB.act=null;
     setTop(ICO.robot(),"Taller de eventos"); show("rbench"); renderBench(); benchReset();
     if(slot!=null){ const el=$("rbSlots").querySelector(`[data-slot="${slot}"]`); if(el){ el.classList.add("hi"); setTimeout(()=>el.classList.remove("hi"),1600); el.scrollIntoView({block:"nearest"}); } } }
   function benchBack(){ RB.run++; renderMenu(); show("menu"); }
   /* lista de eventos (la misma en el taller y en la ventana del nivel). use = cuántos usa el nivel (en el taller, todos) */
-  function benchListHTML(use){ const cap=evCap(), ev=SAVE.robot.ev, n=evCount(); let h="";
-    for(let i=0;i<cap;i++){ const s=ev[i]; if(!s) continue; const a=evAct(s), tk=new Set(ev.map((x,j)=>x&&x.key&&j!==i?x.key:null)), off=i>=use;
+  function benchListHTML(use){ const cap=slotsNow(), A=actsNow(), ev=SAVE.robot.ev, n=evCount(); let h="";
+    for(let i=0;i<cap;i++){ const s=ev[i]; if(!s) continue; const off=i>=use, len=s.body.length;
+      const acts=(len?s.body.map((b,j)=>`<button class="abtn on${j>=A?" extra":""}" data-bact="${i}:${j}" title="Cambiar esta acción">${pwIcon(pwOf(b))}<b>${PW[pwOf(b)].name}</b></button>`).join(""):`<button class="abtn ask" data-bact="${i}:0" title="Elegir qué hace">Elegir</button>`)+
+        (len&&len<A?`<button class="abtn add" data-bact="${i}:${len}" title="Sumar otra acción a esta tecla" aria-label="Sumar otra acción">＋</button>`:"");
       h+=`<div class="evc${off?" off":""}" data-slot="${i}"><button class="evx" data-bdel="${i}" title="Quitar este evento" aria-label="Quitar este evento">✕</button>`+
         `<div class="evc-row"><div class="evc-f"><span class="lab">Al apretar</span><button class="kbtn${s.key?"":" ask"}" data-bk="${i}" title="Elegir la tecla">${s.key?keyHTML(s.key):"?"}</button></div>`+
         `<span class="evc-to">${arwSVG("r")}</span>`+
-        `<div class="evc-f"><span class="lab">El robot</span><button class="abtn${a?" on":" ask"}" data-bact="${i}" title="Elegir qué hace">${a?`${pwIcon(a)}<b>${PW[a].name}</b>`:"Elegir"}</button></div></div>`+
-        (off?`<p class="evoff">Este nivel no lo usa</p>`:"");
-      if(RB.key===i) h+=`<div class="bpick"><span class="bph">Elegí la tecla, o apretala en el teclado</span><div class="bkeys">${PICK.map(k=>`<button class="kpb${k==="s"?" wide":""}${s.key===k?" cur":""}" data-pkey="${k}"${tk.has(k)?" disabled":""}>${keyHTML(k)}</button>`).join("")}</div></div>`;
-      if(RB.act===i) h+=`<div class="bpick"><span class="bph">Elegí qué hace el robot</span><div class="bkeys">${Object.keys(PW).map(id=>`<button class="pwb${a===id?" cur":""}" data-ppow="${id}">${pwIcon(id)}${PW[id].name}</button>`).join("")}</div></div>`;
+        `<div class="evc-f"><span class="lab">El robot</span><div class="aseq">${acts}</div></div></div>`+
+        (off?`<p class="evoff">Este nivel no lo usa</p>`:len>A?`<p class="evoff">Acá solo corre ${A===1?"la primera acción":`hasta la acción ${A}`}</p>`:"");
+      if(RB.key===i) h+=`<div class="bpick"><span class="bph">Elegí la tecla, o apretala en el teclado</span><div class="bkeys">${PICK.map(k=>`<button class="kpb${k==="s"?" wide":""}${s.key===k?" cur":""}" data-pkey="${k}"${keyTaken(i,k,use)?" disabled":""}>${keyHTML(k)}</button>`).join("")}</div></div>`;
+      if(RB.act&&+RB.act.split(":")[0]===i){ const b=s.body[+RB.act.split(":")[1]], a=b?pwOf(b):null;
+        h+=`<div class="bpick"><span class="bph">Elegí qué hace el robot</span><div class="bkeys">${Object.keys(PW).map(id=>`<button class="pwb${a===id?" cur":""}" data-ppow="${id}">${pwIcon(id)}${PW[id].name}</button>`).join("")}${b&&len>1?`<button class="pwb del" data-ppow="x">✕ Quitar acción</button>`:""}</div></div>`; }
       h+=`</div>`; }
-    h+=n<cap?`<button class="addev" data-badd>＋ Agregar evento</button>`:`<p class="evlim">Llegaste al límite: ${cap} ${cap===1?"evento":"eventos"}${cap<EV_CAP_MAX?" · Superá niveles de eventos para ganar más lugares":""}</p>`;
+    h+=n<cap?`<button class="addev" data-badd>＋ Agregar evento</button>`:`<p class="evlim">Llegaste al límite: ${cap} ${cap===1?"evento":"eventos"}${cap<EVR.max?" · Superá niveles de eventos para ganar más lugares":""}</p>`;
     if(use<cap) h+=`<p class="evlim soft">Este nivel usa hasta ${use} ${use===1?"evento":"eventos"}</p>`;
     return h; }
-  function renderBench(){ fixSkin(); const cap=evCap(), ev=SAVE.robot.ev;
+  function renderBench(){ fixSkin(); const cap=slotsNow(), ev=SAVE.robot.ev;
     if(!evCount()) ev.push({key:null,body:[]}); /* siempre se ve un evento para empezar */
     const n=evCount();
     if(RB.modal){ const box=$("rbmSlots"); if(box){ box.innerHTML=benchListHTML(G.evUse); $("rbmCap").textContent=`${n} de ${cap}`; return; } RB.modal=false; }
     $("rbPed").innerHTML=`<svg viewBox="-50 -50 100 100" data-look="r">${robotSVG()}</svg>`;
     $("rbInfo").innerHTML=`Escucha <b>${n}</b> de <b>${cap}</b> eventos`;
-    $("rbDots").innerHTML=[...Array(EV_CAP_MAX)].map((_,i)=>i>=cap?`<i class="dot lock" title="Se gana superando niveles">${ICO.lock("#9AA8B5")}</i>`:`<i class="dot${i<n?" on":""}"></i>`).join("");
+    $("rbDots").innerHTML=[...Array(EVR.max)].map((_,i)=>i>=cap?`<i class="dot lock" title="Se gana superando niveles">${ICO.lock("#9AA8B5")}</i>`:`<i class="dot${i<n?" on":""}"></i>`).join("");
     $("rbSlots").innerHTML=benchListHTML(cap); $("rbCap").textContent=`${n} de ${cap}`; renderBenchPad(); }
   function renderBenchPad(){ const cap=evCap(), keys=[...new Set(SAVE.robot.ev.filter((s,i)=>s&&s.key&&s.body.length&&i<cap).map(s=>s.key))];
     $("rbPad").innerHTML=keys.length?keys.map(k=>`<button class="kpb${k==="s"?" wide":""}" data-k="${k}" aria-label="${KEYNAME[k]||"tecla "+keyLabel(k)}">${keyHTML(k)}</button>`).join(""):`<span class="rbhint">Elegí una tecla y qué hace para probarla acá</span>`; }
@@ -1695,39 +1729,40 @@ export function boot(hidden?: Record<string, number[]>) {
   /* la tecla k hace lo de cada evento que la tenga */
   function benchPress(k){ const cap=evCap(), run=RB.run, kb=$("rbPad").querySelector(`[data-k="${k}"]`); if(kb){ kb.classList.add("hit"); setTimeout(()=>kb.classList.remove("hit"),220); }
     const evs=SAVE.robot.ev.filter((s,i)=>s&&s.key===k&&s.body.length&&i<cap); if(!evs.length) return;
-    RB.q=RB.q.then(async()=>{ for(const e of evs){ if(run!==RB.run) return; await benchAct(e.body[0],run); } }).catch(()=>{}); }
+    RB.q=RB.q.then(async()=>{ for(const e of evs) for(const a of e.body.slice(0,evActs())){ if(run!==RB.run) return; if(!await benchAct(a,run)) break; } }).catch(()=>{}); }
   /* cambio en los eventos: se guarda y, si es la ventana de un nivel, el nivel los toma al instante */
   function benchSet(fn){ fn(); persist(); SND.add(); renderBench(); if(RB.modal&&G&&G.ev){ syncEvs(); renderProg(); renderKeypad(); } }
   function benchClick(e){ const t=e.target.closest&&e.target.closest("[data-badd],[data-bk],[data-pkey],[data-bact],[data-ppow],[data-bdel],#rbReset,#rbPad [data-k]"); if(!t) return;
     const ev=SAVE.robot.ev;
     if(t.id==="rbReset") return benchReset();
     if(t.dataset.k) return benchPress(t.dataset.k);
-    if(t.hasAttribute("data-badd")){ if(ev.length>=evCap()) return; return benchSet(()=>{ ev.push({key:null,body:[]}); RB.key=ev.length-1; RB.act=null; }); }
+    if(t.hasAttribute("data-badd")){ if(ev.length>=slotsNow()) return; return benchSet(()=>{ ev.push({key:null,body:[]}); RB.key=ev.length-1; RB.act=null; }); }
     if(t.dataset.bk!==undefined){ const i=Number(t.dataset.bk); RB.key=RB.key===i?null:i; RB.act=null; SND.pick(); return renderBench(); }
-    if(t.dataset.pkey){ const i=RB.key; if(i==null||!ev[i]) return; return benchSet(()=>{ ev[i].key=t.dataset.pkey; RB.key=null; }); }
-    if(t.dataset.bact!==undefined){ const i=Number(t.dataset.bact); RB.act=RB.act===i?null:i; RB.key=null; SND.pick(); return renderBench(); }
-    if(t.dataset.ppow){ const i=RB.act; if(i==null||!ev[i]) return; return benchSet(()=>{ ev[i].body=[clone(PW[t.dataset.ppow].blk)]; RB.act=null; }); }
+    if(t.dataset.pkey){ const i=RB.key; if(i==null||!ev[i]) return; return benchSet(()=>{ setSlotKey(i,t.dataset.pkey); RB.key=null; }); }
+    if(t.dataset.bact!==undefined){ const v=t.dataset.bact; RB.act=RB.act===v?null:v; RB.key=null; SND.pick(); return renderBench(); }
+    if(t.dataset.ppow){ if(!RB.act) return; const [i,j]=RB.act.split(":").map(Number), p=t.dataset.ppow; if(!ev[i]) return;
+      return benchSet(()=>{ if(p==="x") ev[i].body.splice(j,1); else ev[i].body[j]=clone(PW[p].blk); RB.act=null; }); }
     if(t.dataset.bdel!==undefined){ const i=Number(t.dataset.bdel); return benchSet(()=>{ ev.splice(i,1); RB.key=null; RB.act=null; }); } }
   $("rbench").addEventListener("click",benchClick);
   addEventListener("keydown",e=>{ const inB=SCREEN==="rbench", inM=RB.modal&&!!$("rbmSlots"); if((!inB&&!inM)||e.ctrlKey||e.metaKey||e.altKey) return; const c=evKeyOf(e); if(!c) return;
-    if(RB.key!=null&&SAVE.robot.ev[RB.key]){ const i=RB.key; if(SAVE.robot.ev.some((x,j)=>x&&j!==i&&x.key===c)) return; e.preventDefault(); return benchSet(()=>{ SAVE.robot.ev[i].key=c; RB.key=null; }); }
+    if(RB.key!=null&&SAVE.robot.ev[RB.key]){ const i=RB.key; if(keyTaken(i,c,inM?G.evUse:evCap())) return; e.preventDefault(); return benchSet(()=>{ setSlotKey(i,c); RB.key=null; }); }
     if(inB&&SAVE.robot.ev.some((s,i)=>s&&s.key===c&&s.body.length&&i<evCap())){ e.preventDefault(); if(!e.repeat) benchPress(c); } });
   /* dentro de un nivel: la lista de eventos en una ventana, sin vista previa (el alumno sigue en su nivel) */
   function openRobotModal(slot){ if(!G||!G.ev) return; changed(); RB.modal=true; RB.key=null; RB.act=null;
-    const d=openModal(`<span class="mico">${ICO.robot()}</span><h2>Eventos de mi robot</h2><p>Estás en <b>${escH(G.map.title)}</b>. Tu robot escucha hasta <b>${evCap()}</b> eventos.</p><div class="rbmcap"><span class="rbcap" id="rbmCap"></span></div><div id="rbmSlots"></div><div class="mbtns"><button class="mbtn" data-later>Listo</button></div>`);
+    const d=openModal(`<span class="mico">${ICO.robot()}</span><h2>Eventos de mi robot</h2><p>Estás en <b>${escH(G.map.title)}</b>. Tu robot escucha hasta <b>${slotsNow()}</b> eventos${(G.map.acts||1)>1?` y cada tecla hace hasta <b>${G.map.acts}</b> acciones`:""}.</p><div class="rbmcap"><span class="rbcap" id="rbmCap"></span></div><div id="rbmSlots"></div><div class="mbtns"><button class="mbtn" data-later>Listo</button></div>`);
     d.querySelector(".mbox").classList.add("rbm"); d.addEventListener("click",benchClick);
     d.querySelector("[data-later]").onclick=()=>{ closeModal(); RB.modal=false; syncEvs(); renderPalette(); changed(); };
     renderBench();
     if(slot!=null){ const el=$("rbmSlots").querySelector(`[data-slot="${slot}"]`); if(el){ el.classList.add("hi"); setTimeout(()=>el.classList.remove("hi"),1600); } } }
   document.addEventListener("click",e=>{ if(G&&G.ev&&SCREEN==="game"&&!$("modal")&&e.target.closest&&e.target.closest("[data-robot],#robotBtn")) openRobotModal(); });
   /* eventos del nivel: tarjetas chicas, de a 2 o 3 en fila, con un leve amarillo; tocar una abre la ventana para cambiarlos */
-  function evMiniHTML(id){ const e=G.evs[id], a=e.body.length?evAct(e):null;
-    return `<button class="evt evmini" data-ev="${id}" data-evedit title="Tocá para cambiar este evento"><span class="kcap">${e.key?keyHTML(e.key):"?"}</span><span class="evm-to">${arwSVG("r")}</span><span class="evm-act">${a?`${pwIcon(a)}<b>${PW[a].name}</b>`:"sin acción"}</span></button>`; }
+  function evMiniHTML(id){ const e=G.evs[id];
+    return `<button class="evt evmini" data-ev="${id}" data-evedit title="Tocá para cambiar este evento"><span class="kcap">${e.key?keyHTML(e.key):"?"}</span><span class="evm-to">${arwSVG("r")}</span><span class="evm-acts">${e.body.length?actsHTML(e.body,"evm-act",G.map.acts||1):`<span class="evm-act">sin acción</span>`}</span></button>`; }
   /* panel «Mi robot» arriba de la página del Mundo 4: un mando amarillo con lo que hace cada tecla */
   function robotPanelHTML(){ const cap=evCap(), act=SAVE.robot.ev.filter((s,i)=>s&&s.key&&s.body.length&&i<cap), n=evCount();
     return `<section class="rbhero"><div class="rbh-bot"><svg viewBox="-50 -50 100 100" data-look="r">${robotSVG()}</svg><h3>Mi robot</h3></div>`+
       `<div class="rbh-ev"><div class="rbh-head"><h3>Mis eventos</h3><span class="rbcap">${n} de ${cap}</span></div>`+
-      `<div class="rbmock"><i class="led"></i><i class="led"></i><i class="led"></i>${act.length?`<div class="rbm-row">${act.map(s=>`<div class="rbm-chip"><span class="kcap">${keyHTML(s.key)}</span><span class="rbm-to">${arwSVG("r")}</span><span class="rbm-act">${pwIcon(evAct(s))}${PW[evAct(s)].name}</span></div>`).join("")}</div>`:`<p class="rbm-empty">Todavía no configuraste ningún evento</p>`}</div></div>`+
+      `<div class="rbmock"><i class="led"></i><i class="led"></i><i class="led"></i>${act.length?`<div class="rbm-row">${act.map(s=>`<div class="rbm-chip"><span class="kcap">${keyHTML(s.key)}</span><span class="rbm-to">${arwSVG("r")}</span>${actsHTML(s.body,"rbm-act")}</div>`).join("")}</div>`:`<p class="rbm-empty">Todavía no configuraste ningún evento</p>`}</div></div>`+
       `<button class="rbgo" id="rbOpen">${ICO.robot()}<span>Entrar al taller</span></button></section>`; }
   function openKeyMenu(id,btn){ closeKeyMenu(); G.capture=id;
     const m=document.createElement("div"); m.id="kmenu"; m.setAttribute("role","menu");
@@ -1816,6 +1851,7 @@ export function boot(hidden?: Record<string, number[]>) {
       if(d.inPal&&G.ev&&d.kind==="listen"){ /* tocar «escuchar eventos» lo pone al final del programa (debajo de «al tocar»); alcanza con uno */
         if(G.prog.some(b=>b.t==="listen")){ SND.nope(); return say("warn",ICO.key(),"Ya está «escuchar eventos»","Alcanza con uno, debajo de «al tocar»"); }
         G.prog.push({t:"listen"}); SND.snap(); changed(); freshAt(String(G.prog.length-1)); return; }
+      if(d.inPal&&G.ev&&G.map.presses) return noRootActs();
       if(d.inPal){ if(tooMany(1)) return; G.prog.push(newBlock(d.kind)); SND.snap(); changed(); freshAt(G.prog.length-1); } return; }
 
     d.ghost.remove(); document.body.classList.remove("dragging"); $("trash").classList.remove("hot"); $("pal").classList.remove("drop");
@@ -1824,7 +1860,7 @@ export function boot(hidden?: Record<string, number[]>) {
 
     let at=null;
 
-    if(d.zone==="drop"&&d.pt&&!evOk(d.block,d.pt.f,d.pt.path)){ SND.nope(); say("warn",ICO.key(),d.block.t==="listen"?"Ahí no va":"Ahí no entra",d.block.t==="listen"?"«escuchar eventos» va debajo de «al tocar», una sola vez":`Cada evento lleva hasta ${EVMAX} acciones`); if(!d.inPal) insertAt(d.from.f,d.from.path,d.from.i,d.block); }
+    if(d.zone==="drop"&&d.pt&&!evOk(d.block,d.pt.f,d.pt.path)){ SND.nope(); G.map.presses&&d.block.t!=="listen"?noRootActs():say("warn",ICO.key(),"Ahí no va",d.block.t==="listen"?"«escuchar eventos» va debajo de «al tocar», una sola vez":"Las acciones de las teclas se arman en «Mi robot»"); if(!d.inPal) insertAt(d.from.f,d.from.path,d.from.i,d.block); }
     else if(d.zone==="drop"&&d.pt&&!badCall(d.block,d.pt.f)){ insertAt(d.pt.f,d.pt.path,d.pt.i,d.block); at=joinA(d.pt.f,d.pt.path.concat(d.pt.i)); SND.snap(); }
     else if(d.zone==="drop"&&d.pt){ SND.nope(); say("warn",ICO.blocks(),"Ahí no se puede llamar a esa función",G.map.adv?"Una función puede llamarse a sí misma o llamar a las anteriores":"Una función solo llama a las anteriores"); if(!d.inPal) insertAt(d.from.f,d.from.path,d.from.i,d.block); }
   
@@ -1836,6 +1872,7 @@ export function boot(hidden?: Record<string, number[]>) {
   
   }
   
+  function noRootActs(){ SND.nope(); say("warn",ICO.key(),"En los combos, todo va en las teclas","En «al tocar» solo va «escuchar eventos»: armá las acciones en «Mi robot»"); }
   /* lugares donde se puede enganchar un bloque: antes del primero y después de cada uno, en cada lista */
   
   function nearestPoint(gx,gy){
@@ -1991,7 +2028,7 @@ export function boot(hidden?: Record<string, number[]>) {
   
     if(!b.classList.contains("ask")){ b.classList.add("ask"); b.innerHTML=ICO.trash("#fff")+"¿Seguro?"; clearT=setTimeout(resetClear,3000); return; }
 
-    Object.keys(G.evs).forEach(k=>{ if(G.evEdit[k]) G.evs[k].body.length=0; }); G.prog.length=0; G.act.slice().forEach(f=>{ if(G.lock.includes(f)) return; if(G.dyn&&!G.pre.includes(f)) dropSlot(f); else G.funcs[f].length=0; }); if(G.dyn) renderPalette(); SND.trash(); changed(); say("",ICO.drag(),"Programa vacío","Arrastrá bloques para empezar"); };
+    Object.keys(G.evs).forEach(k=>{ if(G.evEdit[k]) G.evs[k].body.length=0; }); G.prog.length=0; if(G.ev) G.prog.push({t:"listen"}); G.act.slice().forEach(f=>{ if(G.lock.includes(f)) return; if(G.dyn&&!G.pre.includes(f)) dropSlot(f); else G.funcs[f].length=0; }); if(G.dyn) renderPalette(); SND.trash(); changed(); say("",ICO.drag(),"Programa vacío","Arrastrá bloques para empezar"); };
   
   
   
@@ -2034,16 +2071,28 @@ export function boot(hidden?: Record<string, number[]>) {
   function renderKeypad(){ let el=$("keypad");
     if(!G.ev){ if(el) el.remove(); return; }
     if(!el){ el=document.createElement("div"); el.id="keypad"; $("status").before(el); }
-    el.innerHTML=evKeys().map(k=>`<button class="kpb${k==="s"?" wide":""}" data-k="${k}" aria-label="${KEYNAME[k]||"tecla "+keyLabel(k)}">${keyHTML(k)}</button>`).join(""); keypadState(); }
+    el.innerHTML=evKeys().map(k=>`<button class="kpb${k==="s"?" wide":""}" data-k="${k}" aria-label="${KEYNAME[k]||"tecla "+keyLabel(k)}">${keyHTML(k)}</button>`).join("")+(G.map.presses?`<span class="presses" id="presses"></span>`:""); keypadState(); renderPresses(); }
+  /* combos: toques que quedan, al lado de las teclas */
+  function renderPresses(){ const el=$("presses"); if(!el||!G||!G.map.presses) return; const n=Math.max(0,G.map.presses-G.pr); el.innerHTML=`Toques que quedan <b>${n}</b>`; el.classList.toggle("low",n<=1); }
   /* una acción de GENI (mover, pintar o bailar) con su animación */
   async function doAct(a){
-    if(a.t==="move"){ const r=tryMove(G.wm,G.S,a.dir); await animate(r,a.dir); return r; }
-    const r=tryAct(G.wm,G.S,ACTS[a.t]); await animateAct(r,a.t); return r; }
+    const id=G.run, before=G.S, r=a.t==="move"?tryMove(G.wm,G.S,a.dir):tryAct(G.wm,G.S,ACTS[a.t]);
+    if(a.t==="move") await animate(r,a.dir); else await animateAct(r,a.t);
+    if(G.map.energy&&id===G.run){ G.S=drain(G.wm,before,r); renderStatus(); if(r.bat){ const [x,y]=center($("bot")); floatText(x,y-44,"¡Energía llena!","#11986A"); } }
+    return r; }
+  /* GENI no puede seguir: se queda sin energía (se duerme) o sin toques; después de la animación el nivel vuelve a empezar (los eventos quedan) */
+  function giveUp(face,cls,ms,icon,title,sub){ const id=G.run, bot=$("bot"), alive=()=>G&&G.run===id&&SCREEN==="game";
+    G.listen=G.live=false; keypadState(); setBusy(true); setFace(face,60000); SND.fail();
+    if(cls){ bot.classList.add(cls); bot.insertAdjacentHTML("beforeend",'<span class="zz" aria-hidden="true"><i>Z</i><i>z</i><i>z</i></span>'); const [x,y]=center(bot); floatText(x,y-30,"¡Uf!","#5F7F96"); }
+    setTimeout(()=>{ if(!alive()) return; setBusy(false); resetRobot(); say("warn",icon,title,sub); },RM.matches?ms*.4:ms); }
+  const exhaust=()=>giveUp("cansado","tired",2800,ICO.bat(),"¡GENI se cansó!","Se quedó sin energía · Tocá Ir y buscá el camino más corto hasta cada batería");
+  const noPresses=()=>giveUp("triste",null,1800,ICO.key(),"¡Se acabaron los toques!",`Tenías ${G.map.presses}: hacé que cada tecla rinda más · Cambiá tus combos y tocá Ir`);
   /* qué pasó con una acción en modo evento. Devuelve true si hay que cortar (ganó, explotó, o se tocó el programa mientras corría).
      Chocar o equivocarse no termina: GENI sigue esperando teclas (se marca el bloque y se avisa). Pasarse del tope de acciones (map.maxAct o MAXACT)
      lo hace explotar, como en los demás niveles */
   function evAfter(r,id,last){ if(id!==G.run||!G.live) return true; G.pn++;
     if(r.k==="win"){ G.listen=G.live=false; keypadState(); finish({k:"win",S:G.S,acts:G.pn,rec:false},last); return true; }
+    if(tired(G.map,G.S)){ exhaust(); return true; }
     if(G.pn>(G.map.maxAct||MAXACT)){ G.listen=G.live=false; keypadState(); explode(); return true; }
     if(r.k==="crash"||r.k==="bad") finish0(r,last);
     else if(G.wm.rows[G.S.r][G.S.c]==="E") finish0({k:"end"},last); /* llegó a la estrella pero falta algo */
@@ -2059,7 +2108,7 @@ export function boot(hidden?: Record<string, number[]>) {
     G.kq=(async()=>{ for(let i=0;i<G.prog.length;i++){ if(id!==G.run||!G.live) return; const b=G.prog[i]; light(String(i));
       if(b.t==="listen"){ G.listen=true; keypadState(); SND.add(); say("",ICO.key(),"¡Ahora apretá las teclas!","Usá el teclado o los botones de abajo · Inicio para volver a empezar"); continue; }
       const r=await doAct(b); if(evAfter(r,id,String(i))||r.k!=="ok") return; } })().catch(()=>{}); }
-  function keyPress(k){ if(!G||!G.ev) return;
+  function keyPress(k){ if(!G||!G.ev||G.busy) return;
     if(!G.listen){ SND.nope(); return G.live&&!G.prog.some(b=>b.t==="listen")
       ?say("warn",ICO.key(),"Los eventos no se escuchan","Poné «escuchar eventos» debajo de «al tocar» y tocá Ir")
       :say("warn",ICO.robot(),"Tocá Ir primero","Después apretá las teclas para mover a GENI"); }
@@ -2071,11 +2120,13 @@ export function boot(hidden?: Record<string, number[]>) {
     const ids=Object.keys(G.evs).filter(i=>G.evs[i].key===k&&G.evs[i].body.length);
     if(!ids.length){ SND.nope(); const [x,y]=center($("bot")); floatText(x,y-24,"¿Qué hago?","#8B5CF6");
       return say("warn",ICO.key(),"Esa tecla no tiene evento",`Entrá al taller con «Mi robot» y elegí la tecla ${keyLabel(k)} para un evento`); }
-    for(const eid of ids){ const e=G.evs[eid], ev=evEl(eid);
-      for(let i=0;i<e.body.length;i++){ if(id!==G.run||!G.listen) return;
+    if(G.map.presses){ if(G.pr>=G.map.presses) return; G.pr++; renderPresses(); }
+    for(const eid of ids){ const e=G.evs[eid], ev=evEl(eid), body=evBodyOf(e); G.fired.add(eid);
+      for(let i=0;i<body.length;i++){ if(id!==G.run||!G.listen) return;
         document.querySelectorAll("#canvas .on").forEach(x=>x.classList.remove("on")); if(ev) ev.classList.add("on");
         const ae=document.querySelector(`#canvas .blk[data-a="@${eid}:${i}"]`); if(ae) ae.classList.add("on");
-        const r=await doAct(e.body[i]); if(evAfter(r,id,"@"+eid+":"+i)) return; if(r.k!=="ok") break; } } }
+        const r=await doAct(body[i]); if(evAfter(r,id,"@"+eid+":"+i)) return; if(r.k!=="ok") break; } }
+    if(G.map.presses&&G.pr>=G.map.presses&&id===G.run&&G.listen) noPresses(); }
   addEventListener("keydown",e=>{ if(!G||SCREEN!=="game"||!G.ev||e.ctrlKey||e.metaKey||e.altKey||$("modal")) return;
     /* selector de tecla abierto: la próxima tecla permitida queda asignada (Esc cancela; si se cerró la ventana, se olvida) */
     if(G.capture){ if(!$("kmenu")){ G.capture=null; } else { if(e.key==="Escape"){ closeKeyMenu(); return; } const c=evKeyOf(e); e.preventDefault(); if(c) setEvKey(G.capture,c); return; } }
@@ -2268,13 +2319,13 @@ export function boot(hidden?: Record<string, number[]>) {
 
       /* Python: estrellas por lo que pide el nivel (req) y la meta de líneas */
       const miss=G.py?pyMissing(G.pyAst,G.map.req):null;
-      const count=G.py?pyLines(G.code):used(), usedRep=G.map.cls===3?hasCall(G.prog):hasRepeat(G.prog), k=G.py?starsPy(G.map,{lines:count,req:!miss}):G.map.ev?starsAdv(G.map,{count,rep:false,acts:res.acts,opt:G.pathLen}):G.map.adv?starsAdv(G.map,{count,rep:hasRepeatAll(G.prog,G.funcs),acts:res.acts,opt:G.pathLen}):starsFor(G.map,count,usedRep,G.opt,G.hint,G.S.wrong);
+      const count=G.py?pyLines(G.code):G.ev?evStarCount():used(), usedRep=G.map.cls===3?hasCall(G.prog):hasRepeat(G.prog), k=G.py?starsPy(G.map,{lines:count,req:!miss}):G.map.ev?starsAdv(G.map,{count,rep:false,acts:res.acts,opt:G.pathLen}):G.map.adv?starsAdv(G.map,{count,rep:hasRepeatAll(G.prog,G.funcs),acts:res.acts,opt:G.pathLen}):starsFor(G.map,count,usedRep,G.opt,G.hint,G.S.wrong);
   
-      let gained=0, opened=[];
+      let gained=0, opened=[], evWon=null;
       const map=G.map, part=map.id!=="custom"&&map.part, wasDone=part&&partDone(SAVE.stars,part), lockedSec=lockedSecrets();
       if(G.map.id!=="custom"){ const old=SAVE.stars[G.map.id]||0;
-        if(k>old){ const before=groupsNow(), capB=evCap(); SAVE.stars[G.map.id]=k; gained=k-old; persist(); renderTopStars();
-          if(evCap()>capB) setTimeout(()=>toast(ICO.robot(),`¡Tu robot ahora escucha hasta <b>${evCap()}</b> eventos! · Agregalos en «Mi robot»`),1400);
+        if(k>old){ const before=groupsNow(), capB=evCap(), actB=evActs(); SAVE.stars[G.map.id]=k; gained=k-old; persist(); renderTopStars();
+          if(evCap()>capB||evActs()>actB) evWon=[capB,evCap(),actB,evActs()];
           opened=groupsNow().filter((s,i)=>s.open&&!before[i].open).map(s=>s.g.title); } }
       let sub;
       if(G.py) sub=miss?`${ICO.code("#3776AB")} ${PY_REQ_TIP[miss]} para ganar 3 estrellas`:G.map.goal!=null&&count>G.map.goal?`${ICO.code("#3776AB")} Se puede con <b>${G.map.goal}</b> líneas`:"¡Código perfecto!";
@@ -2299,6 +2350,7 @@ export function boot(hidden?: Record<string, number[]>) {
       celebrate(gained);
       if(toCh) setTimeout(()=>{ if(SCREEN!=="game"||G.map!==map) return; stopRun(); renderMenu(); show("menu"); chModal(ch); },2800);
       if(opened.length) setTimeout(()=>{ SND.unlock(); confetti(); },1600);
+      if(evWon){ const nid=$("msg").querySelector("[data-next]"); setTimeout(()=>evUnlockModal(map,nid&&nid.dataset.next,...evWon),1300); }
       return;
     }
   
@@ -2383,7 +2435,7 @@ export function boot(hidden?: Record<string, number[]>) {
   
   function startChallenge(ch){ CH={ch,idx:0,acc:0,t0:null}; playLevel(); }
   
-  function playLevel(){ const m=CH.ch.levels[CH.idx]; PROGS[m.id]=[]; delete FUNCS[m.id]; delete FST[m.id]; delete NAMES[m.id]; delete PYCODE[m.id]; startPlay(m);
+  function playLevel(){ const m=CH.ch.levels[CH.idx]; delete PROGS[m.id]; delete FUNCS[m.id]; delete FST[m.id]; delete NAMES[m.id]; delete PYCODE[m.id]; startPlay(m);
   
     CH.t0=performance.now(); clearInterval(chTick); chTick=setInterval(renderTimer,250); renderTimer(); }
   
@@ -2403,7 +2455,7 @@ export function boot(hidden?: Record<string, number[]>) {
   
     const sec=Math.floor(CH.acc/1000), k=timeStars(ch,sec), old=SAVE.stars[ch.id]||0, prev=SAVE.best[ch.id], rec=prev==null||sec<prev;
   
-    const gained=Math.max(0,k-old), lockedBefore=lockedSecrets(), before=groupsNow();
+    const gained=Math.max(0,k-old), lockedBefore=lockedSecrets(), before=groupsNow(), capB=evCap(), actB=evActs();
   
     if(k>old) SAVE.stars[ch.id]=k; if(rec) SAVE.best[ch.id]=sec; persist();
   
@@ -2423,13 +2475,14 @@ export function boot(hidden?: Record<string, number[]>) {
     say("ok",ICO.star(),`¡Desafío completo en ${fmtTime(sec)}!`,sub,extra);
   
     celebrate(gained);
-    CH.done={ch,k,sec,rec:rec&&prev!=null,opened};
+    const evWon=evCap()>capB||evActs()>actB?[capB,evCap(),actB,evActs()]:null; /* eventos: el desafío dio lugares o acciones */
+    CH.done={ch,k,sec,rec:rec&&prev!=null,opened,evWon};
     setTimeout(()=>{ if(SCREEN==="game"&&G.map===map&&CH&&CH.done) chDone(); },3200);
   }
   /* sale del desafío terminado y muestra la felicitación en el menú */
   function chDone(){ const d=CH&&CH.done; if(!d) return;
     stopRun(); renderMenu(); show("menu"); chCongrats(d); }
-  function chCongrats({ch,k,sec,rec,opened}){
+  function chCongrats({ch,k,sec,rec,opened,evWon}){
     const names=[...new Set(opened.map(g=>g.part))].map(id=>PARTS.find(P=>P.id===id)).filter(Boolean);
     const norm=names.filter(P=>!P.extra), adv=names.some(P=>P.extra);
     let msg=`<p>Terminaste el <b>${ch.title}</b> en <b>${fmtTime(sec)}</b>${rec?" · ¡nuevo récord!":""}.</p>`;
@@ -2440,6 +2493,8 @@ export function boot(hidden?: Record<string, number[]>) {
       `<div class="mbtns"><button class="mbtn" data-go>Seguir${ICO.next()}</button></div>`);
     confetti(); SND.unlock&&SND.unlock();
     dlg.querySelector("[data-go]").onclick=()=>{ closeModal();
+      /* eventos: recién ahora se muestra lo nuevo (acciones por tecla) y se puede ir al primer nivel que lo usa */
+      if(evWon){ const nx=PARTS.find(P=>P.extra&&P.after.includes(ch.part)), m=nx&&MISSIONS.find(x=>x.part===nx.id); return evUnlockModal(null,m&&m.id,...evWon); }
       /* llevar a la primera card que se abrió (si es de una parte normal) */
       const g=opened.find(g=>!PARTS.find(P=>P.id===g.part)?.extra), m=g&&MISSIONS.find(m=>m.grp===g.id);
       const el=m&&document.querySelector(`.card[data-id="${m.id}"]`);
