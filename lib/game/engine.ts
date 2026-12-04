@@ -35,23 +35,52 @@ export function portalExit(rows,r,c){ const ch=rows[r][c]; if(!PORTALS.includes(
 /* ===== Portales y llaves (fin) ===== */
 /* ===== Estudio de niveles («Tu mundo») =====
    Chequeo de un mapa propio: un robot y una estrella, portales de a pares (2 por letra), cada puerta con su llave y camino hasta la estrella.
-   Devuelve {ok, issues, stats}: stats.len = camino más corto, tags = lo que usa el mapa y diff = dificultad 1 a 3 (largo y piezas) */
-export function studioCheck(rows){
+   opt = lo que eligió el autor: energy (límite de pasos de GENI: cada acción gasta 1 y la batería, violeta, lo vuelve a llenar) y ev (se
+   resuelve con eventos). Con energy, también tiene que alcanzar: si no, avisa cuántos pasos hacen falta.
+   Devuelve {ok, issues, stats}: stats.len = camino más corto, minEn = menor energía con la que se gana (con energy), tags = lo que usa el
+   mapa y diff = dificultad 1 a 3 (largo y piezas) */
+export function studioCheck(rows,opt={}){
   const s=rows.join(""), cnt=ch=>s.split(ch).length-1, issues=[], PN={O:"azul",U:"naranja"}, KN={k:"dorada",j:"rosa",c:"celeste"};
   if(cnt("R")!==1) issues.push(cnt("R")?"Hay más de un robot":"Falta el robot");
   if(cnt("E")!==1) issues.push(cnt("E")?"Hay más de una estrella":"Falta la estrella");
   for(const ch of PORTALS){ const n=cnt(ch); if(n===1) issues.push(`Al portal ${PN[ch]} le falta su pareja`); if(n>2) issues.push(`Hay más de dos portales ${PN[ch]}es`); }
   for(const [d,k] of Object.entries(DOORS)){ if(cnt(d)&&!cnt(k)) issues.push(`La puerta ${KN[k]} no tiene su llave`); if(cnt(k)&&!cnt(d)) issues.push(`La llave ${KN[k]} no abre ninguna puerta`); }
-  let path=null;
+  let path=null, minEn=0;
   if(!issues.length){ const map={rows,cls:0}; path=shortest(map,startState(map)); if(!path) issues.push("No hay camino hasta la estrella"); }
+  if(path&&opt.energy){ minEn=studioMinEnergy(rows,path.length); if(opt.energy<minEn) issues.push(`Con ${opt.energy} pasos no alcanza: hacen falta ${minEn}`); }
   const colors=[..."XVYAM"].filter(ch=>cnt(ch)).length, pairs=[...PORTALS].filter(ch=>cnt(ch)===2).length, keys=[...Object.values(DOORS)].filter(ch=>cnt(ch)).length, bats=cnt("B");
-  const tags=[]; if(colors) tags.push("Colores"); if(pairs) tags.push("Portales"); if(keys) tags.push("Llaves"); if(bats) tags.push("Baterías");
-  const len=path?path.length:0, pts=len+5*pairs+4*keys+2*colors+bats;
-  return {ok:!issues.length,issues,stats:{len,tags,diff:pts<14?1:pts<28?2:3}};
+  const tags=[]; if(colors) tags.push("Colores"); if(pairs) tags.push("Portales"); if(keys) tags.push("Llaves"); if(bats) tags.push(opt.energy?"Baterías violetas":"Baterías");
+  if(opt.energy) tags.push("Energía"); if(opt.ev) tags.push("Eventos");
+  const len=path?path.length:0, tight=opt.energy&&minEn?(opt.energy-minEn<=2?6:3):0, pts=len+5*pairs+4*keys+2*colors+bats+tight;
+  return {ok:!issues.length,issues,stats:{len,minEn,tags,diff:pts<14?1:pts<28?2:3}};
 }
+/* menor energía (pasos entre baterías) con la que se gana el mapa; len = camino más corto sin energía (con len siempre alcanza: más energía nunca empeora) */
+const MIN_EN=new Map(); /* por mapa: el estudio lo pide en cada cambio de opciones */
+export function studioMinEnergy(rows,len){ const key=rows.join("|"); if(MIN_EN.has(key)) return MIN_EN.get(key);
+  let lo=1, hi=Math.max(1,len);
+  const ok=e=>{ const m={rows,cls:0,energy:e}; return !!shortest(m,startState(m)); };
+  while(lo<hi){ const mid=(lo+hi)>>1; if(ok(mid)) hi=mid; else lo=mid+1; }
+  if(MIN_EN.size>40) MIN_EN.clear(); MIN_EN.set(key,lo); return lo; }
 /* ===== Estudio de niveles (fin) ===== */
 /* bloques de acción y su letra en las soluciones */
-export const ACTS={paint:"p",dance:"b",flip:"t",penon:"n",penoff:"f"};
+export const ACTS={paint:"p",dance:"b",flip:"t",spin:"g",hop:"h",penon:"n",penoff:"f"};
+/* ===== Trucos (Combos avanzados, parte 11.7) =====
+   Un truco es una secuencia de flechas que arma cada alumno (SAVE.robot.tricks = {t:"du", g:"lr", h:"ud"}). Las flechas hacen sus eventos de
+   siempre (GENI se mueve); si se aprietan rápido (TRICK_GAP entre una y otra) y terminan en la secuencia, al final GENI hace el truco en la
+   celda donde quedó. Con map.tricks cada truco va en su color: voltereta (t) en la amarilla, giro (g) en la azul, salto (h) en la marrón */
+export const TRICK_CELL={t:"Y",g:"A",h:"M"}, TRICK_GAP=900, TRICK_MIN=2, TRICK_MAX=4, TRICK_KEYS="udlr";
+/* «t:du g:lr» → {t:"du", g:"lr"} */
+export function parseTricks(s){ const o={}; (s||"").trim().split(/\s+/).filter(Boolean).forEach(x=>{ const [a,q]=x.split(":"); o[a]=q; }); return o; }
+/* qué tiene mal la secuencia del truco a (entre los trucos de only): "" si está bien */
+export function trickIssue(seqs,a,only="tgh"){ const q=(seqs&&seqs[a])||"";
+  if(q.length<TRICK_MIN) return q.length?"Le falta una tecla: al menos 2":"Todavía no tiene teclas";
+  for(const b of only){ const o=(seqs&&seqs[b])||""; if(b===a||!o) continue;
+    if(o===q) return "same:"+b; if(o.includes(q)||q.includes(o)) return "in:"+b; }
+  return ""; }
+/* los trucos que andan (de los que pide el nivel): {letra: secuencia} */
+export function trickReady(seqs,only="tgh"){ const o={}; for(const a of only) if(!trickIssue(seqs,a,only)) o[a]=seqs[a]; return o; }
+/* el truco que termina justo con lo apretado (buf), o null */
+export function trickMatch(ready,buf){ for(const a in ready) if(buf.endsWith(ready[a])) return a; return null; }
 /* pinta la celda (r,c) si se puede (la estrella no se pinta). Pintar algo que no es rojo cuenta como «wrong», salvo en llegar pintando */
 export function paintCell(map,S,r,c){ const key=r+","+c, ch=map.rows[r][c];
   if(ch==="E"||S.pnt.includes(key)) return S;
@@ -93,7 +122,7 @@ export function tryAct(map,S,a){
     if(!S.pnt.includes(key)) S2.pnt=S.pnt.concat(key);
     if(!ok&&!map.need) S2.wrong=S.wrong+1;
     return {k:"ok",S:S2,ok}; }
-  if(a==="t"){ const ok=MULTI.includes(ch); if(!ok&&map.strict) return {k:"bad",why:"t"}; /* voltereta: solo en las celdas de colores */
+  if(TRICK_CELL[a]){ const ok=a==="t"&&!map.tricks?MULTI.includes(ch):ch===TRICK_CELL[a]; if(!ok&&map.strict) return {k:"bad",why:a}; /* voltereta: solo en las celdas de colores (con trucos, cada uno en su color) */
     if(ok&&!(S.flp||[]).includes(key)) S2.flp=(S.flp||[]).concat(key);
     return {k:"ok",S:S2,ok}; }
   const ok=ch==="V"; if(!ok&&map.strict) return {k:"bad",why:"b"};
@@ -118,10 +147,10 @@ export function sense(map,S,c){
    Devuelve [[fila,col,acción],...] (acción: u d l r, n/f pincel, p pintar, b bailar) */
 export function shortest(map,S){
   const rows=map.rows, n=rows.length, m=rows[0].length, E=hasE(map), PEN=!!map.tools&&map.tools.includes("n");
-  const bats=cellsOf(rows,"B"), tg=cellsOf(rows,"X").map(k=>[k,"p"]).concat(PEN?[]:cellsOf(rows,"V").map(k=>[k,"b"]),PEN?[]:multiCells(rows).map(k=>[k,"t"]));
+  const bats=cellsOf(rows,"B"), tg=cellsOf(rows,"X").map(k=>[k,"p"]).concat(PEN?[]:cellsOf(rows,"V").map(k=>[k,"b"]),PEN?[]:multiCells(rows).map(k=>[k,map.tricks?Object.keys(TRICK_CELL).find(a=>TRICK_CELL[a]===rows[+k.split(",")[0]][+k.split(",")[1]]):"t"]));
   const fullB=(1<<bats.length)-1, fullT=(1<<tg.length)-1; let b0=0, t0=0;
   S.got.forEach(k=>{ const i=bats.indexOf(k); if(i>=0) b0|=1<<i; });
-  tg.forEach(([k,a],i)=>{ if((a==="p"?S.pnt:a==="t"?(S.flp||[]):S.dan).includes(k)) t0|=1<<i; });
+  tg.forEach(([k,a],i)=>{ if((a==="p"?S.pnt:TRICK_CELL[a]?(S.flp||[]):S.dan).includes(k)) t0|=1<<i; });
   if(!E&&b0===fullB&&t0===fullT) return [];
   /* con pincel: pisar (r,c) pinta; devuelve el nuevo t o -1 si pintaría una celda que no es roja */
   const ink=(t,r,c)=>{ const k=r+","+c, ch=rows[r][c], i=tg.findIndex(([x])=>x===k);
@@ -182,7 +211,8 @@ export function hasRepeatAll(list,funcs){ const rp=l=>l.some(b=>b.t==="repeat"||
 export function hasIf(list){ return list.some(b=>b.t==="if"||b.t==="else"||(b.body&&hasIf(b.body))); }
 /* opt y límites cuentan el bloque «al tocar» */
 export function optFor(map,path){ return map.cls>=2?map.max:map.need?null:(path?path.length+1:null); }
-export function limitFor(map,opt){ return map.cls>=2?map.max:map.cls===1&&opt!=null?opt+2:MAXB; }
+export function limitFor(map,opt){ if(map.studio&&map.max) return map.max; /* nivel propio: el límite de bloques que eligió su autor */
+  return map.cls>=2?map.max:map.cls===1&&opt!=null?opt+2:MAXB; }
 export function starsFor(map,count,usedRep,opt,hint,wrong){
   let k=map.cls>=2?(usedRep||map.norep?3:2):(opt==null||count<=opt?3:2);
   if(wrong) k=Math.min(k,2); if(hint) k--; return Math.max(1,k);
@@ -265,11 +295,16 @@ export function evBody(prog,key){ return prog.filter(b=>b.t==="on"&&b.key===key)
 /* aprieta las teclas en orden: gana al llegar a la estrella con todo hecho. Chocar o pintar mal no mueve al robot y corta la pila de ese
    evento (como en pantalla). acts = acciones hechas (cada una cuenta aunque choque). Con map.energy, sin energía devuelve «tired»; con
    map.presses, apretar de más devuelve «nopress» */
-export function simulateKeys(map,prog,keys){ let S=startState(map), acts=0, presses=0;
-  for(const key of keys){ const evs=prog.filter(b=>b.t==="on"&&b.key===key&&b.body.length); if(!evs.length) continue;
+/* trucos (map.tricks): tricks = {letra: secuencia} que andan. En keys, lo que va entre [ ] se aprieta rápido (arma el truco); afuera, de a una */
+export function simulateKeys(map,prog,keys,tricks=null){ let S=startState(map), acts=0, presses=0, fast=false, buf="";
+  const tk=tricks&&Object.keys(tricks).length?tricks:null, inTk=k=>!!tk&&Object.values(tk).some(q=>q.includes(k));
+  const step=res=>{ acts++; if(res.k==="win") return {...res,acts,presses}; S=drain(map,S,res); if(tired(map,S)) return {k:"tired",S,acts}; return null; };
+  for(const key of keys){ if(key==="["||key==="]"){ fast=key==="["; buf=""; continue; }
+    const evs=prog.filter(b=>b.t==="on"&&b.key===key&&b.body.length); if(!evs.length&&!inTk(key)){ buf=""; continue; }
     if(map.presses&&presses>=map.presses) return {k:"nopress",S,acts}; presses++;
-    for(const ev of evs) for(const a of ev.body.slice(0,map.acts||1)){ const res=a.t==="move"?tryMove(map,S,a.dir):tryAct(map,S,ACTS[a.t]); acts++;
-      if(res.k==="win") return {...res,acts,presses}; S=drain(map,S,res); if(tired(map,S)) return {k:"tired",S,acts}; if(res.k!=="ok") break; } }
+    for(const ev of evs) for(const a of ev.body.slice(0,map.acts||1)){ const res=a.t==="move"?tryMove(map,S,a.dir):tryAct(map,S,ACTS[a.t]);
+      const out=step(res); if(out) return out; if(res.k!=="ok") break; }
+    if(tk){ buf=fast?buf+key:key; const a=trickMatch(tk,buf); if(a){ buf=""; const out=step(tryAct(map,S,a)); if(out) return out; } } }
   return {k:"end",S,acts}; }
 /* energía: ¿alcanza con ir siempre a la batería más cercana (y al final a la estrella)? En los niveles ajustados no tiene que alcanzar:
    hay que pensar el orden */
@@ -316,15 +351,21 @@ export function selfTest(){
   function evCheck(m){ const sol=parseEv(m.sol), path=shortest(m,startState(m)), cnt=countBlocks(sol)+1, kk=sol.map(b=>b.key), A=m.acts||1;
     /* sin play: una tecla por cada acción del camino más corto (solo si cada acción tiene su evento de una sola acción) */
     const play=m.play!=null?[...m.play]:path?path.map(([,,a])=>{ const x=sol.find(b=>b.body.length===1&&(b.body[0].t==="move"?b.body[0].dir===a:ACTS[b.body[0].t]===a)); return x&&x.key; }):[];
-    const okKeys=new Set(kk).size===kk.length&&sol.every(b=>b.body.length>=1&&b.body.length<=A)&&sol.length<=m.evmax&&play.every(k=>k&&kk.includes(k));
-    const sim=okKeys?simulateKeys(m,sol,play):{k:"-"};
-    const best=sim.k==="win"&&!!path&&starsAdv(m,{count:cnt,rep:false,acts:sim.acts,opt:path.length})===3;
+    /* trucos: tr = las secuencias de la solución (válidas), play con [ ] donde se aprieta rápido, opt = acciones de la solución (los trucos
+       mueven a GENI de más). Sin trucos la misma play no gana, y con los trucos cambiados de color tampoco */
+    const TR=m.tricks?parseTricks(m.tr):null, keys=play.filter(k=>k!=="["&&k!=="]"), opt=m.tricks?m.opt:path&&path.length;
+    const okTr=!m.tricks||([...m.tricks].every(a=>!trickIssue(TR,a,m.tricks))&&Object.keys(TR).every(a=>m.tricks.includes(a))&&sol.every(b=>b.body.every(x=>x.t==="move"||x.t==="paint"||x.t==="dance")));
+    const okKeys=new Set(kk).size===kk.length&&sol.every(b=>b.body.length>=1&&b.body.length<=A)&&sol.length<=m.evmax&&keys.every(k=>k&&kk.includes(k))&&okTr;
+    const sim=okKeys?simulateKeys(m,sol,play,TR):{k:"-"};
+    const best=sim.k==="win"&&!!path&&starsAdv(m,{count:cnt,rep:false,acts:sim.acts,opt})===3;
+    let okNeed=true; if(m.tricks&&okKeys){ const ls=Object.keys(TR), sw={}; ls.forEach((a,i)=>sw[a]=TR[ls[(i+1)%ls.length]]);
+      okNeed=simulateKeys(m,sol,play,null).k!=="win"&&(ls.length<2||simulateKeys(m,sol,play,sw).k!=="win")&&m.opt>=path.length; }
     /* margin: cuántas acciones sobran sobre la menor energía con la que se puede ganar. Con margen 0 o 1, ir a la batería más cercana no alcanza */
     const okMg=m.margin==null||(!shortest({...m,energy:m.energy-m.margin-1},{...startState(m),en:m.energy-m.margin-1})&&(m.margin>1||!greedyWins(m)));
     const okEn=!m.energy||(!!path&&countB(m.rows)>0&&path.length>m.energy&&okMg);
-    const okPr=!m.presses||(A>1&&play.length<=m.presses&&!!path&&path.length>m.presses*(A-1));
-    const ok=hasE(m)&&!!path&&sim.k==="win"&&sim.acts===path.length&&sim.acts<=(m.maxAct||MAXACT)&&cnt===m.goal&&cnt<=m.max&&best&&okKeys&&okEn&&okPr&&m.tools.includes("k");
-    return {id:m.id,title:m.title,ok,info:`sim:${sim.k} acciones:${sim.acts??"-"} bfs:${path?path.length:"-"} bloques:${cnt}/${m.max}${m.energy?" energía:"+m.energy:""}${m.presses?` toques:${play.length}/${m.presses}`:""}${okKeys?"":" ✖ teclas/acciones"}${m.margin!=null?" margen:"+m.margin:""}${okEn?"":" ✖ la energía no obliga a recargar o el margen no es el que dice"}${okPr?"":" ✖ no obliga a combinar"}`}; }
+    const okPr=!m.presses||(m.tricks?keys.length<=m.presses:(A>1&&play.length<=m.presses&&!!path&&path.length>m.presses*(A-1)));
+    const ok=hasE(m)&&!!path&&sim.k==="win"&&sim.acts===opt&&okNeed&&sim.acts<=(m.maxAct||MAXACT)&&cnt===m.goal&&cnt<=m.max&&best&&okKeys&&okEn&&okPr&&m.tools.includes("k");
+    return {id:m.id,title:m.title,ok,info:`sim:${sim.k} acciones:${sim.acts??"-"} bfs:${path?path.length:"-"} bloques:${cnt}/${m.max}${m.energy?" energía:"+m.energy:""}${m.presses?` toques:${keys.length}/${m.presses}`:""}${okKeys?"":" ✖ teclas/acciones"}${m.margin!=null?" margen:"+m.margin:""}${okEn?"":" ✖ la energía no obliga a recargar o el margen no es el que dice"}${okPr?"":" ✖ no obliga a combinar"}${okNeed?"":" ✖ se gana sin trucos o con los trucos cambiados"}${okTr?"":" ✖ trucos"}`}; }
   function blockCheck(m){ const {prog:sol,funcs:fn}=parseSolF(m.sol), sim=m.worlds?simulateAll(m,sol,undefined,fn):simulate(m,sol,fn), path=shortest(m,startState(m)), cnt=countProgram(sol,fn)+1, used=m.cls===3?hasCall(sol):hasRepeat(sol);
     const opt=optFor(m,path), lim=limitFor(m,opt), run=maxRun(sol), cond=m.tools.includes("i");
     /* todos los niveles terminan en la estrella: se gana al llegar con todo hecho */
@@ -365,6 +406,14 @@ export function selfTest(){
     PARTS.forEach(p=>{ MISSIONS.filter(m=>m.ev&&m.part===p.id).forEach(m=>{ need(m); gain(m.id); }); const ch=chOf(p.id); if(ch&&ch.levels[0].ev){ ch.levels.forEach(need); gain(ch.id); } });
     const ids=[...EVR.cap,...EVR.acts].every(x=>used.has(x[0]));
     res.push({id:"evcap",title:"Robot de eventos: lugares y acciones suficientes en cada nivel",ok:!bad.length&&ids&&cap<=EVR.max&&acts<=EVMAX,info:bad.length?"no alcanzan en: "+bad.join(", "):`${n} niveles · de ${EVR.cap0} a ${cap} lugares · hasta ${acts} acciones${ids?"":" ✖ ids de desbloqueo que no existen"}`}); }
+  /* trucos: cada uno solo en su color; las secuencias que se pisan (iguales, o una adentro de otra) no andan; el truco sale al final de la
+     secuencia rápida y no si se aprieta de a una */
+  if(MISSIONS.some(m=>m.tricks)){ const tm={rows:["RYAM"],strict:true,tricks:"tgh"}, S0={...startState(tm),c:1}, at=(c,a)=>tryAct(tm,{...S0,c},a).k;
+    const cells=at(1,"t")==="ok"&&at(2,"g")==="ok"&&at(3,"h")==="ok"&&at(1,"g")==="bad"&&at(2,"h")==="bad"&&at(3,"t")==="bad"&&at(0,"t")==="bad";
+    const iss=!!trickIssue({t:"du",g:"du"},"g")&&!!trickIssue({t:"du",g:"dud"},"g")&&!!trickIssue({t:"d"},"t")&&!trickIssue({t:"du",g:"ud"},"g")&&Object.keys(trickReady({t:"du",g:"du",h:"lr"})).join("")==="h";
+    const ev=[{t:"on",key:"r",body:[{t:"move",dir:"r"}]},{t:"on",key:"l",body:[{t:"move",dir:"l"}]}], cm={rows:["RY.E"],strict:true,tricks:"t"};
+    const fastW=simulateKeys(cm,ev,[..."r[lr]rr"],{t:"lr"}).k==="win", slowL=simulateKeys(cm,ev,[..."rlrrr"],{t:"lr"}).k!=="win";
+    res.push({id:"trucos",title:"Trucos: cada uno en su color y solo con la secuencia rápida",ok:cells&&iss&&fastW&&slowL,info:`colores:${cells?"ok":"✖"} secuencias:${iss?"ok":"✖"} rápido gana:${fastW?"ok":"✖"} de a una no:${slowL?"ok":"✖"}`}); }
   /* con 2 estrellas en todo lo anterior de la parte alcanza para abrir cada grupo */
   PARTS.forEach(p=>{ let before=0; GROUPS.filter(g=>g.part===p.id).forEach(g=>{ const ok=g.need<=before*2; res.push({id:g.id,title:"Grupo "+g.title,ok,info:`pide ${g.need}, máx ${before*3}`}); before+=MISSIONS.filter(m=>m.grp===g.id).length; }); });
   /* Python: errores en español con línea, bucle infinito que explota, def después de la llamada y la 3.ª estrella por líneas */
@@ -395,10 +444,12 @@ export function selfTest(){
   /* estudio de niveles: un mapa con de todo pasa; portal solo, puerta sin llave, llave sin puerta, sin robot y sin camino no */
   { const big=["R.k..#..O.","##.#.#.#.#","B.X.V..K..","..#.#.#.#.","Y.A.M.O..E"], c=n=>studioCheck(n), good=c(big);
     const bad=[["R.O.E"],["R.K.E"],["R.k.E"],["..O.E"],["R#E"]].map(c);
-    res.push({id:"studio",title:"Estudio de niveles: chequeo del mapa propio",ok:good.ok&&good.stats.len>0&&good.stats.tags.length===4&&bad.every(x=>!x.ok),info:`mapa con de todo: ${good.ok?"ok":good.issues.join(", ")} (${good.stats.len} pasos) · mal armados rechazados: ${bad.filter(x=>!x.ok).length}/5`}); }
-  /* «Tu mundo»: cada repaso tiene 6 niveles (5 en chicos) y no se repite ningún id de nivel */
-  { const want=ED.kind==="chicos"?5:6, rp=[12,13].map(id=>MISSIONS.filter(m=>m.part===id).length), ids=MISSIONS.map(m=>m.id);
-    res.push({id:"repaso",title:"Tu mundo: niveles de repaso",ok:rp.every(n=>n===want)&&new Set(ids).size===ids.length,info:`parte 12: ${rp[0]} · parte 13: ${rp[1]} (se esperan ${want}) · ids repetidos: ${ids.length-new Set(ids).size}`}); }
+    /* energía: en «R..B..E» la batería está a 3 pasos y la estrella a 3 más: alcanza con 3, con 2 no */
+    const en=["R..B..E"], e3=studioCheck(en,{energy:3}), e2=studioCheck(en,{energy:2}), enOk=e3.ok&&e3.stats.minEn===3&&!e2.ok;
+    res.push({id:"studio",title:"Estudio de niveles: chequeo del mapa propio",ok:good.ok&&good.stats.len>0&&good.stats.tags.length===4&&bad.every(x=>!x.ok)&&enOk,info:`mapa con de todo: ${good.ok?"ok":good.issues.join(", ")} (${good.stats.len} pasos) · mal armados rechazados: ${bad.filter(x=>!x.ok).length}/5 · energía: mínimo ${e3.stats.minEn}${enOk?"":" ✖"}`}); }
+  /* «Tu mundo»: cada repaso tiene 10 niveles (8 en chicos), ninguno de funciones, y no se repite ningún id de nivel */
+  { const want=ED.kind==="chicos"?8:10, fn=MISSIONS.filter(m=>(m.part===12||m.part===13)&&(m.tools||"").includes("f")).map(m=>m.id), rp=[12,13].map(id=>MISSIONS.filter(m=>m.part===id).length), ids=MISSIONS.map(m=>m.id);
+    res.push({id:"repaso",title:"Tu mundo: niveles de repaso",ok:rp.every(n=>n===want)&&!fn.length&&new Set(ids).size===ids.length,info:`parte 12: ${rp[0]} · parte 13: ${rp[1]} (se esperan ${want}) · ids repetidos: ${ids.length-new Set(ids).size}${fn.length?" · con funciones: "+fn.join(", "):""}`}); }
   /* mundo de repaso: sus partes están abiertas sin ninguna estrella (todos los grupos), no tienen desafío y cada una tiene sus niveles
      (de 5 a 8 por mundo; el experto, de 4 a 6) */
   { const rp=PARTS.filter(p=>p.review), gs=groupState({}), cnt=p=>MISSIONS.filter(m=>m.part===p.id).length;

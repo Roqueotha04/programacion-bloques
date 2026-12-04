@@ -15,27 +15,40 @@ export const NORMAL_WORLDS=[
  {id:1,theme:"seq",title:"Secuencia",sub:"el robot sigue tus órdenes, paso a paso",c:"#3B82F0",l:"#DCE9FF",parts:[1,2,3]},
  {id:2,theme:"opt",title:"Optimización",sub:"menos bloques: repetir y funciones",c:"#FF9A2E",l:"#FFE2C2",parts:[4,4.5,5,5.5]},
  {id:3,theme:"cond",title:"Condicionales",sub:"el robot mira el mapa y decide solo",c:"#0EA5A4",l:"#CCF5F0",parts:[6,7,7.5,8,8.5]},
- {id:4,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[9,10,11,11.5]},
- {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#F5B800",l:"#FFF3C4",parts:[12,13,14],lock:true},
+ {id:4,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[9,10,11,11.5,11.7]},
+ {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#C026D3",l:"#FAE8FF",parts:[12,13,14],lock:true},
  {...REP_WORLD,parts:[21,22,23,23.5,24]}
 ];
 /* parte del mundo «Tu mundo»: no tiene niveles ni grupos, su card abre el estudio de niveles (ui.ts, openStudio). Es la misma en las tres ediciones.
    El mundo arranca con lock (cerrado para los alumnos; ?profe lo abre): se le saca cuando estén listos los repasos */
-export const STUDIO_PART={id:14,title:"Mi nivel",sub:"creá hasta 5 niveles con todo lo que aprendiste",c:"#F5B800",l:"#FFF3C4",after:[13],studio:true,icon:"pencil"};
-/* repasos del mundo «Tu mundo» (partes 12 y 13): niveles de otras partes copiados con ids nuevos, un poco de todo para ver para qué sirve cada cosa antes de crear.
-   Normal: tm1–tm12 · Chicos: tk1–tk10 · Python: tp1–tp12 (las estrellas se guardan por id). Cada edición arma los suyos con el repaso de abajo */
+export const STUDIO_PART={id:14,title:"Mi nivel",sub:"creá hasta 5 niveles: elegí cómo se resuelven y sus límites",c:"#A855F7",l:"#F3E8FF",after:[13],studio:true,icon:"pencil"};
+/* repasos del mundo «Tu mundo» (partes 12 y 13): niveles de otras partes copiados con ids nuevos, de dificultad media (de los avanzados y
+   los más largos de cada tema, sin funciones), para repasar todo antes de crear. Cada lista es [parte 12, parte 13]: 10 y 10 (chicos 8 y 8).
+   Normal: tm13–tm32 · Chicos: tk11–tk26 · Python: tp13–tp32 (las estrellas se guardan por id; tm1–tm12, tk1–tk10 y tp1–tp12 eran los
+   repasos fáciles de antes y no se vuelven a usar). Para cambiar un repaso se cambia el id original */
 export const REVIEW_PARTS=[
- {id:12,title:"Repaso",sub:"un poco de todo, para ver para qué sirve cada cosa",c:"#3B82F0",l:"#DCE9FF",after:[],icon:"blocks"},
- {id:13,title:"Repaso avanzado",sub:"lo mismo, un poquito más difícil",c:"#FF9A2E",l:"#FFE2C2",after:[12],icon:"star"}];
+ {id:12,title:"Repaso",sub:"lo más largo de cada tema: secuencia, pincel, portales, llaves y si",c:"#22D3EE",l:"#CFFAFE",after:[],icon:"blocks"},
+ {id:13,title:"Repaso avanzado",sub:"repetir y si con colores: hay que pensar el patrón",c:"#E879F9",l:"#FAE8FF",after:[12],icon:"star"}];
 export const REVIEW_GROUPS=[
- {id:"TA",part:12,cls:1,tools:"",title:"Un poco de todo",sub:"mover, pintar, bailar, repetir y más",need:0,c:"#3B82F0",l:"#DCE9FF"},
- {id:"TB",part:13,cls:2,tools:"r",title:"Más difícil",sub:"todo junto",need:0,c:"#FF9A2E",l:"#FFE2C2"}];
-/* copia niveles de `pool` ([idNuevo, idOriginal]) a un grupo y una parte; conserva cls, tools, strict, worlds, sol... (si falta el original, lo saltea y selfTest avisa) */
+ {id:"TA",part:12,cls:1,tools:"",title:"Un poco de todo",sub:"los niveles largos de cada tema",need:0,c:"#22D3EE",l:"#CFFAFE"},
+ {id:"TB",part:13,cls:2,tools:"r",title:"Más difícil",sub:"repetir, patrones y colores",need:0,c:"#E879F9",l:"#FAE8FF"}];
+/* copia niveles de `pool` ([idNuevo, idOriginal]) a un grupo y una parte; conserva cls, tools, strict, worlds, sol... (si falta el original, lo saltea y selfTest avisa).
+   «id|Título» le cambia el título a la copia (dos repasos con el mismo nombre confunden) */
 function reviewLevels(pool,list,grp,part){
-  return list.map(([id,src])=>{ const s=pool.find(m=>m.id===src); if(!s) return null; const m={...s,id,grp,part}; delete m.num; return m; }).filter(Boolean); }
-export const REVIEW_NORMAL=[["tm1","b1"],["tm2","h1"],["tm3","m2"],["tm4","d3"],["tm5","o4"],["tm6","pt1"],["tm7","e1"],["tm8","ll1"],["tm9","cv1"],["tm10","cm1"],["tm11","p1"],["tm12","pt7"]];
-export const REVIEW_KIDS=[["tk1","b1"],["tk2","h1"],["tk3","m2"],["tk4","d3"],["tk5","pt1"],["tk6","r4"],["tk7","pt4"],["tk8","ll1"],["tk9","ll4"],["tk10","ll7"]];
-export const REVIEW_PY=[["tp1","pa1"],["tp2","pa2"],["tp3","pa3"],["tp4","pc3"],["tp5","pw5"],["tp6","pt1"],["tp7","py4"],["tp8","py5"],["tp9","py6"],["tp10","py8"],["tp11","pw8"],["tp12","ll1"]];
+  return list.map(([id,ref])=>{ const [src,title]=ref.split("|"), s=pool.find(m=>m.id===src); if(!s) return null; const m={...s,id,grp,part}; if(title) m.title=title; delete m.num; return m; }).filter(Boolean); }
+/* arma [[idNuevo, idOriginal]...] numerando desde n */
+const revList=(pre,n,ids)=>ids.map((src,i)=>[pre+(n+i),src]);
+export const REVIEW_NORMAL=[
+ revList("tm",13,["c2","h5","w2","pt6","ll6","pl4","e1","ra2","cv6","cm5"]),
+ revList("tm",23,["ra4","ra6","ra7|Recorrido con repetir","ll7","ge2","ca6","ca7","cm6","cd9","cd18"])];
+export const REVIEW_KIDS=[
+ revList("tk",11,["c1","h5","m3","w2","pt5","pt6","ll5","ll6"]),
+ revList("tk",19,["f2","r4","r5","ge1","pt7","ll7","pl4","ge2"])];
+export const REVIEW_PY=[
+ revList("tp",13,["pr1","pr3","pc6","pw4","pw5","pcv6","pcm5","psi7","psn5","ll6"]),
+ revList("tp",23,["pr4","pr5","pw7","pw8","pe1","pe4","pca6","pca7","pcd9","pcd18"])];
+/* niveles de portales y llaves que usa un repaso (salen de KIDS_PARTS en el juego normal y en Python) */
+const revKidsIds=lists=>lists.flat().map(x=>x[1].split("|")[0]).filter(id=>/^(pt|ll|pl|ge)\d/.test(id));
 export const PARTS=[
  {id:1,title:"Secuencia",sub:"un bloque después del otro",c:"#3B82F0",l:"#DCE9FF",after:[]},
  {id:2,title:"Pintar",sub:"usar el pincel y guardarlo",c:"#A35BD6",l:"#F0E1FF",after:[1]},
@@ -298,14 +311,15 @@ export function evCapOf(stars){ return evUnlock(stars,EVR.cap,EVR.cap0); }
 export function evActsOf(stars){ return evUnlock(stars,EVR.acts,1); }
 function evGoal(sol){ return 1+sol.trim().split(/\s+/).reduce((a,x)=>a+1+x.split(":")[1].length,0); }
 function evLevel(m,groups){ const g=groups.find(x=>x.id===m.grp), goal=evGoal(m.sol);
-  return Object.assign(m,{cls:g.cls,part:g.part,tools:g.tools,strict:!!g.strict,ev:true,goal,max:goal+2,evmax:m.evmax??g.evmax,acts:g.acts||1,maxAct:m.maxAct??100,adv:false}); }
+  return Object.assign(m,{cls:g.cls,part:g.part,tools:g.tools,strict:!!g.strict,ev:true,goal,max:goal+2,evmax:m.evmax??g.evmax,acts:g.acts||1,maxAct:m.maxAct??100,adv:false},g.tricks?{tricks:m.tricks??g.tricks}:{}); }
 /* los niveles de un desafío de eventos (ch hace de grupo) */
 function evChallenge(ch){ ch.levels.forEach(m=>{ const goal=evGoal(m.sol); Object.assign(m,{ev:true,goal,max:goal+2,evmax:ch.evmax,acts:1,maxAct:100}); }); return ch; }
 PARTS.push(
  {id:9,title:"Primeros eventos",sub:"al apretar una tecla, el robot actúa",c:"#8B5CF6",l:"#E9DEFF",after:[]},
  {id:10,title:"Llaves y portales",sub:"puzzles: llaves, puertas y portales",c:"#06B6D4",l:"#CFF6FC",after:[9],icon:"key"},
  {id:11,title:"Energía",sub:"GENI se cansa: cuidá cada paso",c:"#1EC48C",l:"#D2F6E8",after:[10],icon:"bat"},
- {id:11.5,title:"Combos",sub:"una tecla, varios movimientos",c:"#F97316",l:"#FFE4CC",after:[11],extra:true,icon:"blocks"});
+ {id:11.5,title:"Combos",sub:"una tecla, varios movimientos",c:"#F97316",l:"#FFE4CC",after:[11],extra:true,icon:"blocks"},
+ {id:11.7,title:"Combos avanzados",sub:"varias teclas, un truco",c:"#EAB308",l:"#FEF6C7",after:[11.5],extra:true,icon:"blocks"});
 const EV_GROUPS=[
  {id:"EA",part:9,cls:2,tools:"k",evmax:2,title:"Derecha y abajo",sub:"tu robot escucha 2 eventos",need:0,c:"#8B5CF6",l:"#E9DEFF"},
  {id:"EB",part:9,cls:2,tools:"k",evmax:2,title:"Izquierda y arriba",sub:"los mismos 2 lugares: cambiá tus eventos",need:6,c:"#6366F1",l:"#E0E1FF"},
@@ -319,7 +333,13 @@ const EV_GROUPS=[
  {id:"EN",part:11,cls:2,tools:"kpb",strict:true,evmax:6,title:"Energía justa",sub:"casi no se puede desperdiciar",need:4,c:"#F5B800",l:"#FFF3C4"},
  {id:"EX",part:11,cls:2,tools:"kpb",strict:true,evmax:6,title:"Expertos",sub:"ni un paso de más",need:10,c:"#E64C55",l:"#FFD9DB"},
  {id:"EG",part:11.5,cls:2,tools:"kpb",strict:true,acts:2,evmax:6,title:"De a dos",sub:"cada tecla hace hasta 2 acciones y los toques se cuentan",need:0,c:"#F97316",l:"#FFE4CC"},
- {id:"EH",part:11.5,cls:2,tools:"kpb",strict:true,acts:3,evmax:6,title:"De a tres",sub:"hasta 3 acciones por tecla",need:8,c:"#DC2626",l:"#FFD9D9"}];
+ {id:"EH",part:11.5,cls:2,tools:"kpb",strict:true,acts:3,evmax:6,title:"De a tres",sub:"hasta 3 acciones por tecla",need:8,c:"#DC2626",l:"#FFD9D9"},
+ /* Combos avanzados (trucos): tricks = los trucos que pide el grupo (t voltereta/amarilla, g giro/azul, h salto/marrón). Cada alumno arma la
+    secuencia de cada truco en «Mi robot». En los niveles: tr = secuencias de la solución, play con [ ] = lo que se aprieta rápido,
+    opt = acciones de la solución (para la 3.ª estrella) */
+ {id:"TK",part:11.7,cls:2,tools:"k",strict:true,tricks:"t",evmax:4,title:"La voltereta",sub:"varias flechas rápido: ¡voltereta en la amarilla!",need:0,c:"#EAB308",l:"#FEF6C7"},
+ {id:"TL",part:11.7,cls:2,tools:"k",strict:true,tricks:"gh",evmax:4,title:"Giro y salto",sub:"el giro va en la azul y el salto en la marrón",need:4,c:"#3B82F0",l:"#DCE9FF"},
+ {id:"TM",part:11.7,cls:2,tools:"k",strict:true,tricks:"tgh",evmax:4,title:"Cada color, su truco",sub:"los tres trucos en el mismo mapa",need:8,c:"#A0673A",l:"#F3E4D6"}];
 GROUPS.push(...EV_GROUPS);
 MISSIONS.push(...[
  {id:"ea1",grp:"EA",title:"Dos teclas",rows:["R...","###.","###E"],sol:"r:r d:d",
@@ -396,7 +416,22 @@ MISSIONS.push(...[
  {id:"eh3",grp:"EH",title:"El gran combo",energy:11,presses:8,play:"rrrllls",maxAct:60,rows:["R..#######","##...#####","####..B###","#####..###","#####.####","####..####","####.#####","###..#####","###.######","#EXB######"],sol:"r:rrd l:ldd s:lpl",
   tip:["Combos y energía","Pocos toques y poca energía: pensá cada tecla antes de empezar"]},
  {id:"eh4",grp:"EH",title:"El combo con llave",energy:11,presses:7,play:"rrrlls",rows:["R..#######","##.k.#####","####..B###","#####K.###","#####.####","####.B####","####.#####","##EX.#####"],sol:"r:rrd l:ldd s:lpl",
-  tip:["El desafío final","Llave, batería y combos: armá teclas que sirvan varias veces"]}
+  tip:["El desafío final","Llave, batería y combos: armá teclas que sirvan varias veces"]},
+ {id:"tq1",grp:"TK",title:"Mi primera voltereta",rows:["R.Y.E","##.##"],sol:"u:u d:d r:r",tr:"t:du",play:"rr[du]rr",opt:7,
+  tip:["¡Trucos!","En «Mi robot» armá la voltereta con 2 flechas, por ejemplo ↓ ↑ · Parado en la amarilla, apretalas rápido: GENI baja, sube y ¡voltereta!"]},
+ {id:"tq2",grp:"TK",title:"Volteretas en la escalera",rows:["R..###","##Y.##","###..#","####YE"],sol:"u:u d:d r:r",tr:"t:ud",play:"rrd[ud]rdrd[ud]r",opt:14,
+  tip:["Mirá el mapa","Abajo de las amarillas hay paredes: ¿para dónde podés ir y volver? Cambiá tu truco en «Mi robot»"]},
+ {id:"tq3",grp:"TL",tricks:"g",title:"El giro azul",rows:["R.A.A.E"],sol:"l:l r:r",tr:"g:lr",play:"rr[lr]rr[lr]rr",opt:12,
+  tip:["Un truco nuevo: el giro","Va en las azules · Armalo en «Mi robot» con flechas que vuelvan a la misma celda"]},
+ {id:"tq4",grp:"TL",tricks:"h",title:"Saltos marrones",rows:["R..##","#.M.#","##.M.","###.E"],sol:"d:d l:l r:r",tr:"h:rl",play:"rdr[rl]dr[rl]dr",opt:13,
+  tip:["El salto","Va en las marrones · Si las flechas son muy lentas, el truco no sale"]},
+ {id:"tq5",grp:"TM",tricks:"tg",title:"Amarilla y azul",rows:["R.Y.#","##.A#","###.E"],sol:"u:u d:d l:l r:r",tr:"t:du g:lr",play:"rr[du]dr[lr]dr",opt:12,
+  tip:["Dos trucos distintos","Cada color tiene su truco: no pueden tener las mismas flechas"]},
+ {id:"tq6",grp:"TM",title:"Los tres colores",rows:["R.Y.A.","#....#","#.M..E"],sol:"u:u d:d l:l r:r",tr:"t:du g:lr h:ud",play:"rr[du]dd[ud]ruur[lr]ddr",opt:20,
+  tip:["¡Los tres trucos!","Voltereta en la amarilla, giro en la azul y salto en la marrón"]},
+ {id:"tq7",grp:"TM",title:"El pasillo de los trucos",rows:["R.Y.A.M.E","#.......#"],sol:"u:u d:d l:l r:r",tr:"t:du g:lr h:rl",play:"rr[du]rr[lr]rr[rl]rr",opt:17},
+ {id:"tq8",grp:"TM",title:"Trucos con pocos toques",presses:18,rows:["R.Y..","...A.","M...E"],sol:"u:u d:d l:l r:r",tr:"t:du g:lr h:ud",play:"dd[ud]rrru[lr]ul[du]rrdd",opt:21,
+  tip:["Cada flecha cuenta","Los toques de los trucos también se cuentan: elegí bien el camino"]}
 ].map(m=>evLevel(m,EV_GROUPS)));
 /* desafíos de eventos (uno por parte; se agregan a CHALLENGES más abajo): el reloj corre también mientras se arman las teclas */
 const EV_CHALLENGES=[
@@ -650,9 +685,9 @@ export const KIDS_PARTS={
 /* ===== Portales y llaves (fin) ===== */
 /* Repasos del mundo «Tu mundo» (juego normal): los niveles de portales y llaves salen de KIDS_PARTS (todavía sin cls/tools/strict) */
 function kidsLevel(id){ const m=KIDS_PARTS.missions.find(x=>x.id===id), g=m&&KIDS_PARTS.groups.find(x=>x.id===m.grp); return m&&{...m,cls:g.cls,tools:g.tools,strict:!!g.strict,adv:false,py:false}; }
-{ const pool=[...MISSIONS,...["pt1","pt7","ll1"].map(kidsLevel).filter(Boolean)];
+{ const pool=[...MISSIONS,...revKidsIds(REVIEW_NORMAL).map(kidsLevel).filter(Boolean)];
   PARTS.push(...REVIEW_PARTS.map(p=>({...p}))); GROUPS.push(...REVIEW_GROUPS.map(g=>({...g})));
-  MISSIONS.push(...reviewLevels(pool,REVIEW_NORMAL.slice(0,6),"TA",12),...reviewLevels(pool,REVIEW_NORMAL.slice(6),"TB",13));
+  MISSIONS.push(...reviewLevels(pool,REVIEW_NORMAL[0],"TA",12),...reviewLevels(pool,REVIEW_NORMAL[1],"TB",13));
   PARTS.sort((a,b)=>a.id-b.id); GROUPS.sort(byPart); MISSIONS.sort(byPart); numberMissions(); setWorlds(NORMAL_WORLDS);
   PARTS.forEach(p=>{ NORMAL_COUNT[p.id]=MISSIONS.filter(m=>m.part===p.id).length; }); }
 /* ===== Mundo de repaso (inicio) =====
@@ -798,7 +833,7 @@ export const KIDS_WORLDS=[
  {id:2,theme:"opt",title:"Optimización",sub:"menos bloques con repetir",c:"#FF9A2E",l:"#FFE2C2",parts:[4]},
  {id:3,theme:"portal",title:"Portales",sub:"portales, llaves y puertas",c:"#06B6D4",l:"#CFF6FC",parts:[5,6,6.5]},
  {id:4,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[9,10,11]},
- {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#F5B800",l:"#FFF3C4",parts:[12,13,14],lock:true},
+ {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#C026D3",l:"#FAE8FF",parts:[12,13,14],lock:true},
  {...REP_WORLD,parts:[21,22,23,23.5,24]}];
 export const KIDS={missions:["a3","a4","b1","b2","b3","c1","h1","h2","h3","h4","h5","l1","l2","m1","m2","m3","w1","w2","d1","d2","d3","d4","f2","r2","r4","r5"],need:{B:4,C:10,H:0,F:8,R:10},extra:30};
 /* edición activa: "normal", "chicos" (applyKids) o "python" (applyPython). selfTest la mira para sus reglas */
@@ -825,7 +860,7 @@ export function applyKids(){
   Object.assign(EVR,{cap0:4,max:6,cap:[["kv15",5],["kv19",6]],acts:[]});
   /* repasos de «Tu mundo»: 5 niveles por parte (menos que en el juego normal) */
   PARTS.push(...REVIEW_PARTS.map(p=>({...p}))); GROUPS.push(...REVIEW_GROUPS.map(g=>({...g})));
-  MISSIONS.push(...reviewLevels(MISSIONS.slice(),REVIEW_KIDS.slice(0,5),"TA",12),...reviewLevels(MISSIONS.slice(),REVIEW_KIDS.slice(5),"TB",13));
+  MISSIONS.push(...reviewLevels(MISSIONS.slice(),REVIEW_KIDS[0],"TA",12),...reviewLevels(MISSIONS.slice(),REVIEW_KIDS[1],"TB",13));
   GROUPS.forEach(g=>{ if(g.id in KIDS.need) g.need=KIDS.need[g.id]; });
   CHALLENGES.forEach(c=>{ c.t3+=KIDS.extra; c.t2+=KIDS.extra; });
   addRepaso(REP_KIDS.parts,REP_KIDS.groups,REP_KIDS.missions); /* mundo de repaso */
@@ -1209,7 +1244,7 @@ export const PY_WORLDS=[
  {id:2,theme:"cond",title:"Condicionales",sub:"si color == roja: GENI mira la celda y decide",c:"#0EA5A4",l:"#CCF5F0",parts:[3,3.5,3.7,4,4.5,4.7]},
  {id:3,theme:"opt",title:"Funciones",sub:"def: guardá tus funciones en tu caja y volvé a usarlas",c:"#5B6CF0",l:"#E3E6FF",parts:[5,6,6.5,6.7],lock:true},
  {id:4,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[],lock:true},
- {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#F5B800",l:"#FFF3C4",parts:[12,13,14],lock:true},
+ {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#C026D3",l:"#FAE8FF",parts:[12,13,14],lock:true},
  {...REP_WORLD,parts:[21,22,24]}];
 /* mundo de repaso en Python: los mapas del repaso del juego normal escritos en código (ids q + id). La sol sale de la de bloques (pySol);
    goal = sus líneas; req = for (for2 si hay un repetir adentro de otro), if y else según lo que use. Se escriben o se arman con «Elegir» */
@@ -1240,8 +1275,8 @@ export function applyPython(){
   put(CHALLENGES,PY_CHALLENGES); CHALLENGES.forEach(ch=>ch.levels.forEach((m,i)=>Object.assign(m,{id:ch.id+"-"+(i+1),num:i+1,cls:ch.blocks?ch.cls:4,py:!ch.blocks,part:ch.part,tools:ch.tools,strict:!!ch.strict,ch:ch.id,pick:PARTS.find(P=>P.id===ch.part).pick})));
   CLASS_CODES.length=0;
   /* repasos de «Tu mundo»: mezcla de bloques con espejo y código; los de portales y llaves salen de los niveles de chicos */
-  { const pool=[...MISSIONS,...["pt1","ll1"].map(kidsLevel).filter(Boolean)];
-    MISSIONS.push(...reviewLevels(pool,REVIEW_PY.slice(0,6),"TA",12),...reviewLevels(pool,REVIEW_PY.slice(6),"TB",13)); }
+  { const pool=[...MISSIONS,...revKidsIds(REVIEW_PY).map(kidsLevel).filter(Boolean)];
+    MISSIONS.push(...reviewLevels(pool,REVIEW_PY[0],"TA",12),...reviewLevels(pool,REVIEW_PY[1],"TB",13)); }
   /* mundo de repaso: los mapas del repaso de bloques, en código */
   PARTS.push(...PY_REP.parts.map(p=>({...p}))); GROUPS.push(...PY_REP.groups.map(g=>({...g}))); MISSIONS.push(...pyRepLevels());
   numberMissions(); setWorlds(PY_WORLDS);
@@ -1259,7 +1294,7 @@ export const EDITION_PARTS={
   chicos:PARTS.filter(p=>p.studio||GROUPS.some(g=>g.part===p.id&&KIDS_GRPS.has(g.id))).map(partRow).concat(KIDS_PARTS.parts.map(partRow),KIDS_EV.parts.map(partRow),REVIEW_PARTS.map(partRow),REP_KIDS.parts.map(partRow)),
   python:[...PY_PARTS,...REVIEW_PARTS,STUDIO_PART,...PY_REP.parts].map(partRow)};
 /* EDITION_WORLDS: los mundos de cada vista (con el de repaso) y sus partes, para el panel por mundo. lock = cómo viene en el código */
-const worldRows=(list,parts)=>list.map(W=>({id:W.id,title:W.title,review:!!W.review,lock:!!W.lock,
+const worldRows=(list,parts)=>list.map(W=>({id:W.id,title:W.title,review:!!W.review,lock:!!W.lock,c:W.c,l:W.l,
   parts:(W.parts||[]).map(id=>parts.find(p=>p.id===id)).filter(Boolean)}));
 export const EDITION_WORLDS={normal:worldRows(NORMAL_WORLDS,EDITION_PARTS.normal),chicos:worldRows(KIDS_WORLDS,EDITION_PARTS.chicos),python:worldRows(PY_WORLDS,EDITION_PARTS.python)};
 /* configuración de una vista: {parts:[ids ocultos], worlds:{[id]:{on?, free?}}}. Un array viejo (solo partes ocultas) se lee como {parts:array, worlds:{}}.

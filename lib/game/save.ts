@@ -37,7 +37,7 @@ export function freshSave() {
     seen: ["A", "PA"], /* primer grupo de cada edición (PA: Python), para que no avise «nuevo» al entrar */
     codes: [],
     studio: [], /* «Tu mundo»: hasta 5 niveles propios {name, rows, done, blocks}; solo en este navegador */
-    robot: { ev: [] }, /* robot de eventos: un lugar por posición, null o {key, body}; persiste entre niveles */
+    robot: { ev: [], tricks: { t: "", g: "", h: "" } }, /* robot de eventos: un lugar por posición, null o {key, body}; persiste entre niveles. tricks: secuencia de flechas de cada truco (Combos avanzados) */
     toolbox: [], /* caja de funciones (edición Python): [{id:"a"–"h", name, body}] con el cuerpo en bloques, ya sin llamadas */
   };
 }

@@ -8,6 +8,7 @@ import {
   fmtTime, goalLeft, goalMet, groupState, hasE, hasRepeat, hasRepeatAll, limitFor, maxStars, optFor, starsAdv, starsPy,
   chOf, gateTxt, partDone, partName, selfTest, shortest, starsFor, startState, timeStars,
   tryAct, tryMove, walk, inlineCalls, drain, tired, DOORS, MULTI, multiCells, studioCheck,
+  TRICK_CELL, TRICK_GAP, TRICK_MAX, TRICK_KEYS, trickIssue, trickReady, trickMatch, partCleared,
 } from "./engine";
 import { parsePy, pyWalk, pyLines, pyMissing, PY_REQ_TIP, blocksToPy, pyHTML, pyExprText, pyCondText, PY_COLORS, pyName, toolPy, pyDefToBlocks } from "./python";
 import { freshSave, isKids, isProfe, isPython, saveKey } from "./save";
@@ -51,9 +52,14 @@ export function boot(hidden?: Record<string, unknown>) {
   if(!Array.isArray(SAVE.codes)) SAVE.codes=[];
   if(!Array.isArray(SAVE.studio)) SAVE.studio=[]; /* niveles propios de «Tu mundo» */
   if(!Array.isArray(SAVE.toolbox)) SAVE.toolbox=[]; /* caja de funciones (edición Python): guardados viejos no la tienen */
-  SAVE.studio=SAVE.studio.filter(l=>l&&Array.isArray(l.rows)&&l.rows.length&&typeof l.rows[0]==="string").slice(0,5);
+  /* cada nivel propio: mode «seq» (bloques o código) o «ev» (eventos), energy = pasos de GENI (0 sin límite), max = bloques o líneas (0 sin límite) */
+  const stNum=v=>Math.max(0,Math.min(99,Math.floor(+v)||0));
+  SAVE.studio=SAVE.studio.filter(l=>l&&Array.isArray(l.rows)&&l.rows.length&&typeof l.rows[0]==="string").slice(0,5)
+    .map(l=>({...l,mode:l.mode==="ev"?"ev":"seq",energy:stNum(l.energy),max:stNum(l.max)}));
   if(!SAVE.robot||!Array.isArray(SAVE.robot.ev)) SAVE.robot={ev:[]}; /* robot de eventos */
   SAVE.robot.ev=SAVE.robot.ev.slice(0,EVR.max).map(x=>x&&typeof x==="object"&&Array.isArray(x.body)?{key:x.key||null,body:x.body.slice(0,3)}:null).filter(Boolean);
+  /* trucos (Combos avanzados): una secuencia de flechas por truco (t voltereta, g giro, h salto) */
+  { const t0=SAVE.robot.tricks||{}, t={}; for(const a of "tgh") t[a]=typeof t0[a]==="string"?[...t0[a]].filter(k=>TRICK_KEYS.includes(k)).slice(0,TRICK_MAX).join(""):""; SAVE.robot.tricks=t; }
   /* chicos: el robot trae la flecha derecha armada de ejemplo (una sola vez; después se puede cambiar o quitar) */
   function seedRobot(){ if(ED.kind!=="chicos"||SAVE.robot.seeded) return; if(!SAVE.robot.ev.length) SAVE.robot.ev.push({key:"r",body:[{t:"move",dir:"r"}]}); SAVE.robot.seeded=true; }
   seedRobot();
@@ -64,6 +70,12 @@ export function boot(hidden?: Record<string, unknown>) {
   const inLevel=()=>RB.modal&&SCREEN==="game"&&G&&G.ev;
   const slotsNow=()=>inLevel()?Math.max(evCap(),G.map.evmax):evCap();
   const actsNow=()=>inLevel()?G.map.acts||1:evActs();
+  /* trucos (Combos avanzados, parte 11.7): cada uno va en su color y se arma con flechas en «Mi robot» */
+  const TRK={t:{name:"Voltereta",art:"la",col:"amarilla",act:"flip",c:"#E0A800"},g:{name:"Giro",art:"el",col:"azul",act:"spin",c:"#3B82F0"},h:{name:"Salto",art:"el",col:"marrón",act:"hop",c:"#A0673A"}};
+  const TRK_OF={flip:"t",spin:"g",hop:"h"};
+  /* ¿el alumno ya llegó a los trucos? (la parte 11.7 abierta; ?profe siempre) */
+  const trickOn=()=>MISSIONS.some(m=>m.tricks)&&(PROFE||groupState(SAVE.stars,SAVE.codes).some(s=>s.open&&MISSIONS.some(m=>m.grp===s.g.id&&m.tricks)));
+  const trickMsg=iss=>iss.startsWith("same:")?`Tiene las mismas flechas que ${TRK[iss[5]].art} ${TRK[iss[5]].name.toLowerCase()}`:iss.startsWith("in:")?`Se pisa con ${TRK[iss[3]].art} ${TRK[iss[3]].name.toLowerCase()}: uno no puede estar adentro del otro`:iss;
   const PW={r:{name:"Derecha",blk:{t:"move",dir:"r"}},l:{name:"Izquierda",blk:{t:"move",dir:"l"}},u:{name:"Arriba",blk:{t:"move",dir:"u"}},d:{name:"Abajo",blk:{t:"move",dir:"d"}},p:{name:"Pintar",blk:{t:"paint"}},b:{name:"Bailar",blk:{t:"dance"}}};
   const clone=o=>JSON.parse(JSON.stringify(o));
   SAVE.codes=SAVE.codes.map(c=>c===3?4:c); /* Repetir pasó de la parte 3 a la 4: el código ya ingresado sigue valiendo */
@@ -105,7 +117,7 @@ export function boot(hidden?: Record<string, unknown>) {
   /* cuerpo: relleno de la cara. detalle: [fuerte, claro, nombre] para aro, cuello y costados */
   const BODIES={gris:["#E4EBF3","Gris"],blanco:["#FFFFFF","Blanco"],cel:["#D7F0FF","Celeste"],ver:["#D8F8EC","Verde"],nar:["#FFE8CC","Naranja"],ros:["#FFD9EC","Rosa"],vio:["#E6DEFF","Violeta"],ama:["#FFF3C4","Amarillo"]};
   const ACCENTS={marino:["#14325C","#C5D9F0","Marino"],cel:["#2FB0F0","#BDE8FF","Celeste"],ver:["#1EC48C","#BFF3DF","Verde"],nar:["#FF9A2E","#FFDDB8","Naranja"],ros:["#FF6FB5","#FFD0E6","Rosa"],vio:["#8B6CF0","#DCD2FF","Violeta"],ama:["#F5B800","#FFEBA6","Amarillo"]};
-  const SKINS=[{id:"robi",name:"GENI",price:0},{id:"gato",name:"Gatobot",price:6},{id:"chica",name:"Chica bot",price:9},{id:"astro",name:"Astro",price:12},{id:"dino",name:"Dinobot",price:18},{id:"princesa",name:"Princess",price:21},{id:"lentes",name:"Lentes",price:24},{id:"rayo",name:"Rayo",price:30},{id:"messi",name:"Messi bot",price:30},{id:"caballero",name:"Caballero",price:36},{id:"valquiria",name:"Valquiria bot",price:39},{id:"rey",name:"Rey Robot",price:42},{id:"orejon",name:"Azulito",price:80},
+  const SKINS=[{id:"robi",name:"GENI",price:0},{id:"gato",name:"Gatobot",price:6},{id:"chica",name:"Chica bot",price:9},{id:"astro",name:"Astro",price:12},{id:"dino",name:"Dinobot",price:18},{id:"princesa",name:"Princess",price:21},{id:"lentes",name:"Lentes",price:24},{id:"rayo",name:"Rayo",price:30},{id:"messi",name:"Messi bot",price:30},{id:"caballero",name:"Caballero",price:36},{id:"valquiria",name:"Valquiria bot",price:39},{id:"rey",name:"Rey Robot",price:42},{id:"orejon",name:"Stitch",price:80},
     {id:"mega",name:"67 BOT",price:0,secret:"mega"},{id:"dios",name:"DIOS BOT",price:0,secret:"dios"},{id:"ultra",name:"ULTRA BOT",price:0,secret:"ultra"}].filter(s=>s.id!=="ultra"||ED.kind!=="chicos"); /* chicos no tiene «El color dice el camino» */
   if(!SKINS.some(s=>s.id===SAVE.skin)) SAVE.skin="robi"; /* (antes había una lista vieja que dejaba afuera los secretos y las chicas: al recargar volvían a GENI) */
   /* promo: los robots secretos, gratis para todos hasta el 27/11/2026 a las 17:30 (hora de la compu). Después se vuelven a ganar */
@@ -132,7 +144,11 @@ export function boot(hidden?: Record<string, unknown>) {
   const lockedSecrets=()=>SKINS.filter(s=>s.secret&&!skinOwned(s));
   const secretMsgs=before=>before.filter(skinOwned).map(s=>`<div class="unl">${ICO.unlock()} ¡Ganaste un robot secreto: ${s.name}! Buscalo en el taller</div>`).join("");
   const EXPR=["wow","sorpresa","triste","cansado"];
-  const FACES=[{id:"normal",name:"Normal",price:0},{id:"guino",name:"Guiño",price:8},{id:"enojado",name:"Enojado",price:12},{id:"cool",name:"Cool",price:16}];
+  const FACES=[{id:"normal",name:"Normal",price:0},{id:"guino",name:"Guiño",price:8},{id:"enojado",name:"Enojado",price:12},{id:"cool",name:"Cool",price:16},{id:"acro",name:"Acróbata",price:0,prize:true}];
+  /* «Acróbata»: no se compra, se gana superando «Combos avanzados» (parte 11.7; solo existe en el juego normal) */
+  const acroOk=()=>{ const ms=MISSIONS.filter(m=>m.part===11.7); return ms.length>0&&ms.every(m=>SAVE.stars[m.id]); };
+  const faceOwned=s=>SAVE.faces.includes(s.id)||(!!s.prize&&(PROFE||acroOk()));
+  const shopFaces=()=>FACES.filter(s=>!s.prize||faceOwned(s)||MISSIONS.some(m=>m.part===11.7));
   function robotSVG(o){
     o=Object.assign({skin:SAVE.skin,color:SAVE.color,body:SAVE.body,face:SAVE.face},o||{});
     let [m,l]=ACCENTS[o.color]||ACCENTS.marino, b=(BODIES[o.body]||BODIES.gris)[0], k="#0D3049";
@@ -140,7 +156,7 @@ export function boot(hidden?: Record<string, unknown>) {
     if(s==="mega"){ m="#0B0F1A"; l="#22D3FF"; b="#151A27"; k="#22D3FF"; } /* 67 BOT: negro con azul neón, sin importar los colores elegidos */
     if(s==="dios"){ m="#F1F4F9"; l="#FFD34D"; b="#FFFFFF"; k="#B8901A"; } /* DIOS BOT: blanco y dorado */
     if(s==="ultra"){ m="#1C1430"; l="#C4B5FD"; b="#2A1F42"; k="#7C5CE6"; } /* ULTRA BOT: violeta oscuro, misterioso */
-    if(s==="orejon"){ m="#1340C8"; l="#8DB8FF"; b="#5B8CF5"; } /* Azulito: siempre azul fuerte */
+    if(s==="orejon"){ m="#1340C8"; l="#8DB8FF"; b="#5B8CF5"; } /* Stitch: siempre azul fuerte */
     if(s==="messi"){ m="#6CACE4"; l="#FFFFFF"; b="#FFFFFF"; } /* Messi bot: celeste y blanco, sin importar los colores elegidos */
     const sw=`stroke="${k}" stroke-width="2.5" stroke-linejoin="round"`;
     const eye=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#57E1FF"/>`;
@@ -153,6 +169,7 @@ export function boot(hidden?: Record<string, unknown>) {
     if(f==="wow") pupils=[-9,9].map(x=>`<polygon points="${starPts(7.5,x,-10)}" fill="#FFC21A" stroke="#FFF3C4" stroke-width="1"/>`).join(""), mouth=`<path d="M-9 8 Q0 20 9 8Z" fill="${m}" stroke="${m}" stroke-width="2" stroke-linejoin="round"/><path d="M-4 13 Q0 16 4 13" fill="#FF8FB3"/>`;
     if(f==="sorpresa") pupils=`<circle cx="-9" cy="-10" r="6.5" fill="#57E1FF"/><circle cx="9" cy="-10" r="6.5" fill="#57E1FF"/><circle cx="-7" cy="-12" r="2" fill="#fff"/><circle cx="11" cy="-12" r="2" fill="#fff"/>`, mouth=`<ellipse cx="0" cy="12" rx="4.5" ry="5.5" fill="${m}"/>`;
     if(f==="triste") pupils=`<path d="M-15 -19 L-5 -15 M15 -19 L5 -15" stroke="#57E1FF" stroke-width="2.3" stroke-linecap="round"/>`+eye(-13,-12,8,8)+eye(5,-12,8,8)+`<circle cx="-15" cy="-1" r="2.4" fill="#57E1FF" opacity=".9"/>`, mouth=`<path d="M-6 15 Q0 9 6 15" stroke="${m}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    if(f==="acro") pupils=`<path d="M-14 -9 Q-9 -17 -4 -9 M4 -9 Q9 -17 14 -9" stroke="#57E1FF" stroke-width="3.2" fill="none" stroke-linecap="round"/><polygon points="${starPts(4,19,-22)}" fill="#FFC21A"/>`, mouth=`<path d="M-9 8 Q0 21 9 8Z" fill="${m}" stroke="${m}" stroke-width="2" stroke-linejoin="round"/><path d="M-3.5 13.5 Q0 17.5 3.5 13.5 Q0 12 -3.5 13.5Z" fill="#FF8FB3"/>`; /* acróbata: ojos felices, boca abierta y una estrellita */
     if(f==="cansado") pupils=`<path d="M-14 -9 H-4 M4 -9 H14" stroke="#57E1FF" stroke-width="3.2" stroke-linecap="round"/><path d="M-14 -15 L-4 -13 M14 -15 L4 -13" stroke="#57E1FF" stroke-width="1.8" stroke-linecap="round"/><path d="M23 -22 q5 8 0 10 q-5 -2 0 -10z" fill="#8FD3FF"/>`, mouth=`<ellipse cx="0" cy="13" rx="5" ry="3.5" fill="${m}"/>`;
     let back="", front="";
     const antenna=`<line x1="0" y1="-31" x2="0" y2="-40" stroke="${k}" stroke-width="2.5" stroke-linecap="round"/><circle cx="0" cy="-43" r="5" fill="${l}" ${sw}/>`;
@@ -204,11 +221,16 @@ export function boot(hidden?: Record<string, unknown>) {
         [-6,0,6].map(x=>`<polygon points="${starPts(2,x,32)}" fill="#FFC21A"/>`).join("")+
         `<text x="0" y="42" text-anchor="middle" font-size="8.5" font-weight="900" font-family="system-ui,sans-serif" fill="${k}">10</text>`; }
     if(s==="orejon"){
-      /* Azulito (id orejon): robot azul fuerte y tierno, orejas redondas de metal a los costados, ojos grandes con brillo */
-      const ear=d=>`<g transform="scale(${d} 1)"><ellipse cx="38" cy="-30" rx="12" ry="14" transform="rotate(25 38 -30)" fill="${m}" ${sw}/>`+
-        `<ellipse cx="38" cy="-30" rx="6.5" ry="8" transform="rotate(25 38 -30)" fill="${l}"/><circle cx="29" cy="-20" r="1.8" fill="${l}" stroke="${k}" stroke-width="1"/></g>`;
+      /* Stitch (id orejon): robot azul fuerte, orejas de murciélago, cara celeste con ojos negros y boca con colmillos */
+      /* orejas de murciélago: en punta, iguales de los dos lados (sin las orejas redondas de siempre) */
+      const ear=d=>`<g transform="scale(${d} 1)"><path d="M8 -30 Q20 -40 30 -47 Q38 -51 38 -41 Q37 -28 29 -16 Q24 -26 8 -30Z" fill="${m}" ${sw}/>`+
+        `<path d="M16 -30 Q24 -36 30 -41 Q34.5 -43 34 -37 Q33 -29 28 -23 Q24 -29 16 -30Z" fill="${l}"/></g>`;
       back=ear(1)+ear(-1);
-      if(f==="normal") pupils=[-9,9].map(x=>`<ellipse cx="${x}" cy="-10" rx="6.5" ry="7.5" fill="#57E1FF"/><circle cx="${x+2}" cy="-13" r="2.4" fill="#fff"/><circle cx="${x-2.5}" cy="-7" r="1.1" fill="#fff"/>`).join("");
+      /* al revés que los demás: cara celeste (scr) y los ojos de siempre, pero negros */
+      pupils=pupils.split("#57E1FF").join("#0B1220");
+      /* boca más grande con colmillos (solo este robot) */
+      if(f==="normal"||f==="guino"||f==="cool") mouth=`<path d="M-10 9.5 Q0 19 10 9.5" stroke="${m}" stroke-width="3.6" fill="none" stroke-linecap="round"/>`+
+        `<path d="M-8 12 L-3 13.8 L-5.8 20.5Z M8 12 L3 13.8 L5.8 20.5Z" fill="#fff" stroke="${k}" stroke-width="1.2" stroke-linejoin="round"/>`;
     }
     /* chicas: pestañas y cachetes (con la cara normal o guiño) */
     const lashes=f==="normal"||f==="guino"?`<path d="M-12 -17 L-14 -21 M-9 -17 L-9 -22 M-6 -17 L-4 -21 M6 -17 L4 -21 M9 -17 L9 -22 M12 -17 L14 -21" stroke="#57E1FF" stroke-width="1.6" stroke-linecap="round"/>`:"";
@@ -254,10 +276,10 @@ export function boot(hidden?: Record<string, unknown>) {
       front=`<path d="M-3.2 -56 H3.2 V-20 L6 -20 L0 -11 L-6 -20 L-3.2 -20Z" fill="${halo}" opacity=".6"/>`+
         `<path d="M-2 -55 H2 V-21 L4 -21 L0 -13 L-4 -21 L-2 -21Z" fill="${W}"/>`+
         `<path d="M-6 14 Q0 17 6 14" stroke="${l}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>`; }
-    const scr=s==="mega"?"#05070D":s==="dios"?"#2B2340":s==="ultra"?"#08050F":"#0D3049", glow=s==="mega"?"#22D3FF":s==="dios"?"#FFD34D":s==="ultra"?"#B69CFF":"";
+    const scr=s==="mega"?"#05070D":s==="dios"?"#2B2340":s==="ultra"?"#08050F":s==="orejon"?"#57E1FF":"#0D3049", glow=s==="mega"?"#22D3FF":s==="dios"?"#FFD34D":s==="ultra"?"#B69CFF":"";
     const core=`<g class="flame"><path d="M-10 30 Q0 52 10 30Z" fill="${l}"/><path d="M-5 30 Q0 43 5 30Z" fill="#fff"/></g>${back}
    <rect x="-19" y="14" width="38" height="16" rx="7" fill="${m}" ${sw}/>
-   <circle cx="-33" cy="-6" r="8" fill="${m}" ${sw}/><circle cx="33" cy="-6" r="8" fill="${m}" ${sw}/>
+   ${s==="orejon"?"":`<circle cx="-33" cy="-6" r="8" fill="${m}" ${sw}/><circle cx="33" cy="-6" r="8" fill="${m}" ${sw}/>`}
    <rect x="-29" y="-32" width="58" height="54" rx="22" fill="${b}" ${sw}/>
    <rect x="-21" y="-23" width="42" height="26" rx="12" fill="${scr}"/>
    <g class="pupils">${pupils}</g>
@@ -281,7 +303,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
   function batSVG(){ return `<svg class="bat" viewBox="0 0 100 100"><rect x="41" y="10" width="18" height="9" rx="2.5" fill="#0D3049"/><rect x="27" y="17" width="46" height="72" rx="11" fill="#fff" stroke="#0D3049" stroke-width="3.5"/>
   
-   <rect x="35" y="26" width="30" height="15" rx="4" fill="#1EC48C"/><rect x="35" y="45" width="30" height="15" rx="4" fill="#1EC48C"/><rect x="35" y="64" width="30" height="16" rx="4" fill="#1EC48C"/></svg>`; }
+   <rect class="bf" x="35" y="26" width="30" height="15" rx="4" fill="#1EC48C"/><rect class="bf" x="35" y="45" width="30" height="15" rx="4" fill="#1EC48C"/><rect class="bf" x="35" y="64" width="30" height="16" rx="4" fill="#1EC48C"/></svg>`; }
   
   /* ===== Portales y llaves: dibujos ===== */
   const PCOL={O:["#2FB0F0","#BDE8FF","#14325C"],U:["#FF9A2E","#FFE2C2","#8A3D00"]}, KCOL={k:["#FFC21A","#FFE27A","Dorada"],j:["#FF6FB5","#FFD0E6","Rosa"],c:["#38BDF8","#BAE6FD","Celeste"]};
@@ -357,6 +379,9 @@ export function boot(hidden?: Record<string, unknown>) {
     brushOff:(c="#fff")=>`<svg viewBox="0 0 32 32"><g opacity=".75"><rect x="4" y="4" width="20" height="9" rx="3" fill="${c}"/><path d="M24 8.5h3v8H15v4" fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round"/><rect x="12.5" y="20" width="5" height="9" rx="2" fill="${c}"/></g><path d="M4 28L28 4" stroke="${c}" stroke-width="3.2" stroke-linecap="round"/></svg>`,
   
     flip:(c="#fff")=>`<svg viewBox="0 0 32 32"><path d="M8 21a9 9 0 1 1 6.5 5.6" fill="none" stroke="${c}" stroke-width="2.8" stroke-linecap="round"/><path d="M4.5 16.5L8 21.5l4.6-3.8" fill="none" stroke="${c}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    /* trucos: giro (remolino horizontal) y salto (arco con flecha arriba) */
+    spin:(c="#fff")=>`<svg viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="11" ry="5" fill="none" stroke="${c}" stroke-width="2.6"/><path d="M16 5v9M12 9.5l4-4.5 4 4.5" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 21l3 2-3.6 1" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    hop:(c="#fff")=>`<svg viewBox="0 0 32 32"><path d="M5 26h22" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/><path d="M8 22Q16 2 24 22" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="3 3.4"/><path d="M16 17V6M11.5 10.5L16 6l4.5 4.5" fill="none" stroke="${c}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     music:(c="#fff")=>`<svg viewBox="0 0 32 32"><path d="M12 24V7l14-3v17" fill="none" stroke="${c}" stroke-width="2.8" stroke-linejoin="round"/><circle cx="8.5" cy="24" r="4" fill="${c}"/><circle cx="22.5" cy="21" r="4" fill="${c}"/></svg>`,
   
     ifq:(c="#fff")=>`<svg viewBox="0 0 32 32"><path d="M16 3l13 13-13 13L3 16z" fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round"/><path d="M13 13a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="21.6" r="1.6" fill="${c}"/></svg>`,
@@ -417,7 +442,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
     paint:()=>{tone(400,.12,"triangle",.09);tone(700,.1,"sine",.07,.06)},
   
-    dance:()=>[784,988,784,1175].forEach((f,i)=>tone(f,.1,"square",.05,i*.1)), flip:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.09,"sine",.08,i*.07)), nope:()=>{tone(300,.1,"triangle",.1);tone(240,.14,"triangle",.1,.09)},
+    dance:()=>[784,988,784,1175].forEach((f,i)=>tone(f,.1,"square",.05,i*.1)), flip:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.09,"sine",.08,i*.07)), spin:()=>[880,740,880,740,988].forEach((f,i)=>tone(f,.07,"triangle",.07,i*.06)), hop:()=>{ tone(330,.08,"square",.05); tone(660,.12,"sine",.08,.1); tone(990,.1,"sine",.06,.2); }, nope:()=>{tone(300,.1,"triangle",.1);tone(240,.14,"triangle",.1,.09)},
   
     unlock:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.2,"triangle",.11,i*.09)),
   
@@ -581,7 +606,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
   /* ================= menú ================= */
   
-  function miniMap(rows,s=14){ if(s===14) s=Math.max(5,Math.min(14,Math.floor((144-6-2*(rows[0].length-1))/rows[0].length))); /* en las tarjetas, los mapas largos se achican para no salirse */ let h=`<div class="mini" style="grid-template-columns:repeat(${rows[0].length},${s}px);--ms:${s}px">`;
+  function miniMap(rows,s=14,cls=""){ if(s===14) s=Math.max(5,Math.min(14,Math.floor((144-6-2*(rows[0].length-1))/rows[0].length))); /* en las tarjetas, los mapas largos se achican para no salirse */ let h=`<div class="mini${cls?" "+cls:""}" style="grid-template-columns:repeat(${rows[0].length},${s}px);--ms:${s}px">`;
   
     for(const row of rows) for(const ch of row) h+=`<i class="${ch==="#"?"r":ch==="."?"":ch}"></i>`; return h+"</div>"; }
   
@@ -605,7 +630,7 @@ export function boot(hidden?: Record<string, unknown>) {
         return `<section class="grp" style="--gc:${P.c};--gl:${P.l}"><div class="grph"><span class="gdot">${partIco(P)}</span><div><h3>${P.title}</h3><span class="gsub">${P.sub}</span></div>`+
           (P.hidden?`<span class="profe poff">Oculta para alumnos</span>`:"")+`<span class="gprog">${starIco(true)} ${L.filter(x=>x.done).length} / ${ST_MAX} ganados</span></div><div class="cards">`+
           `<button class="card make" id="studioBtn" style="--i:0"><span class="plus">${ICO.pencil()}</span><h3>${L.length?"Abrir mi estudio":"Crear mi primer nivel"}</h3></button>`+
-          L.map((l,k)=>`<button class="card${l.done?" s3":""}" data-st="${k}" style="--i:${k+1};--gc:${P.c};--gl:${P.l}"><span class="num">${k+1}</span>${miniMap(l.rows)}<h3>${escH(l.name)}</h3>${l.done?`<div class="stars">${starIco(true)}</div>`:""}</button>`).join("")+`</div></section>`; }
+          L.map((l,k)=>`<button class="card${l.done?" s3":""}" data-st="${k}" style="--i:${k+1};--gc:${P.c};--gl:${P.l}"><span class="num">${k+1}</span>${miniMap(l.rows,14,l.energy?"en":"")}<h3>${escH(l.name)}</h3>${stBadges(l)}${l.done?`<div class="stars">${starIco(true)}</div>`:""}</button>`).join("")+`</div></section>`; }
       const sts=GS.filter(s=>s.g.part===P.id), ms=MISSIONS.filter(m=>m.part===P.id), got=ms.reduce((a,m)=>a+(SAVE.stars[m.id]||0),0);
       let o=`<section class="grp" style="--gc:${P.c};--gl:${P.l}"><div class="grph">`+
         `<span class="gdot">${partIco(P)}</span><div><h3>${P.review?P.title:`Parte ${P.id} · ${P.title}`}</h3><span class="gsub">${P.sub}</span></div>`+(P.extra&&ms.length&&ms.every(m=>(SAVE.stars[m.id]||0)>=maxStars(m))?`<span class="plat">${starIco(true)}Platino</span>`:"")+
@@ -616,7 +641,7 @@ export function boot(hidden?: Record<string, unknown>) {
         if(isNew){ SAVE.seen.push(g.id); fresh=true; }
         const need=st.gate?gateTxt(SAVE.stars,st.gate):st.needCode?"Pedile el código a tu profe":st.prevLeft?"Terminá los anteriores":`Juntá ${g.need}${starIco(true)}`;
         o+=st.ms.map(m=>{ const k=SAVE.stars[m.id]||0;
-          return `<button class="card${k>=maxStars(m)?" s3":""}${st.open?"":" locked"}${isNew?" new":""}" data-id="${m.id}" data-why="${lockWhy(st)}"${st.needCode?` data-code="${st.needCode}"`:""} style="--i:${i++};--gc:${g.c};--gl:${g.l}"><span class="num">${m.num}</span>${miniMap(m.rows)}<h3>${m.title}</h3>`+
+          return `<button class="card${k>=maxStars(m)?" s3":""}${st.open?"":" locked"}${isNew?" new":""}" data-id="${m.id}" data-why="${lockWhy(st)}"${st.needCode?` data-code="${st.needCode}"`:""} style="--i:${i++};--gc:${g.c};--gl:${g.l}"><span class="num">${m.num}</span>${miniMap(m.rows,14,m.energy?"en":"")}<h3>${m.title}</h3>`+
             (st.open?`<div class="stars">${starRow(k,undefined,maxStars(m))}</div>`:`<span class="need">${need}</span><span class="lock">${ICO.lock()}</span>`)+`</button>`; }).join("");
       }
       return o+`</div></section>`;
@@ -750,11 +775,13 @@ export function boot(hidden?: Record<string, unknown>) {
         `<g class="wportal"><ellipse cx="${ax}" cy="${ay}" rx="21" ry="11" fill="#57E1FF" stroke="#0E7490" stroke-width="3"/><ellipse cx="${bx}" cy="${by}" rx="21" ry="11" fill="#57E1FF" stroke="#0E7490" stroke-width="3"/></g>`+
         bot(0,0)+star(3,1)+
         `<g class="wfloat d0"><circle cx="252" cy="44" r="13" fill="none" stroke="#F5B800" stroke-width="6"/><path d="M265 44 H300 M292 44 v11 M282 44 v8" fill="none" stroke="#F5B800" stroke-width="6" stroke-linecap="round"/></g>`; }
-    else if(W.theme==="studio"){ /* tu mundo: un camino y las piezas para armar niveles */
-      h=floor([[0,0],[1,0],[1,1],[2,1],[2,2,...GOAL],[3,2]])+bot(0,0)+star(2,2)+
-        chip(236,16,44,44,"#F5B800",`<path d="M258 28v20M248 38h20" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,"d0")+
-        chip(272,70,44,44,"#2FB0F0",`<circle cx="294" cy="92" r="12" fill="#fff" opacity=".9"/><circle cx="294" cy="92" r="5" fill="#2FB0F0"/>`,"d1")+
-        chip(232,118,44,44,"#FF6FB5",`<circle cx="249" cy="140" r="8" fill="#fff"/><path d="M257 140h12M265 140v7" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,"d2"); }
+    else if(W.theme==="studio"){ /* tu mundo: en el espacio, un camino y las piezas neón para armar niveles (planeta con anillo y estrellitas) */
+      const tw=[[22,150],[60,18],[118,10],[200,20],[310,180],[150,196],[14,96]].map(([x,y],i)=>`<circle class="wfloat d${i%3}" cx="${x}" cy="${y}" r="${1.6+i%3*.6}" fill="${["#fff","#67E8F9","#F0ABFC"][i%3]}"/>`).join("");
+      h=tw+`<g class="wfloat d1"><circle cx="44" cy="46" r="20" fill="#7C3AED"/><circle cx="38" cy="40" r="7" fill="#A78BFA" opacity=".55"/><ellipse cx="44" cy="46" rx="34" ry="8" fill="none" stroke="#22D3EE" stroke-width="3" transform="rotate(-18 44 46)"/></g>`+
+        floor([[0,0],[1,0],[1,1],[2,1],[2,2,...GOAL],[3,2]])+bot(0,0)+star(2,2)+
+        chip(236,16,44,44,"#0891B2",`<path d="M258 28v20M248 38h20" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,"d0")+
+        chip(272,70,44,44,"#C026D3",`<circle cx="294" cy="92" r="12" fill="#fff" opacity=".9"/><circle cx="294" cy="92" r="5" fill="#C026D3"/>`,"d1")+
+        chip(232,118,44,44,"#7C3AED",`<circle cx="249" cy="140" r="8" fill="#fff"/><path d="M257 140h12M265 140v7" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,"d2"); }
     else { /* eventos: cada tecla, una acción */
       h=floor([[0,0],[1,0],[1,1],[2,1,...GOAL]])+bot(0,0)+star(2,1)+
         [[0,0,-90],[-1,1,180],[0,1,90],[1,1,0]].map(([dx,dy,r],i)=>{ const x=268+dx*38, y=22+dy*38;
@@ -765,7 +792,7 @@ export function boot(hidden?: Record<string, unknown>) {
     const k=SAVE.stars[ch.id]||0, best=SAVE.best[ch.id], why=`Terminá todos los niveles de la ${partName(ch.part)}`, P=PARTS.find(p=>p.id===ch.part);
     return `<button class="chcard${open?"":" locked"}${k===3?" s3":""}${isNew?" new":""}" data-ch="${ch.id}" data-why="${why}" style="--i:${i}${P?`;--gc:${P.c};--gl:${P.l}`:""}">`+
       `<span class="chico">${ICO.clock()}</span><span class="chtag">${P?P.title:"Desafío"}</span>`+
-      `<div class="chmaps">${ch.levels.map(m=>miniMap(m.rows,6)).join("")}</div><h3>${ch.title}</h3>`+
+      `<div class="chmaps">${ch.levels.map(m=>miniMap(m.rows,6,m.energy?"en":"")).join("")}</div><h3>${ch.title}</h3>`+
       (open?`<div class="chrow"><span class="stars">${starRow(k)}</span>${best!=null?`<span class="chbest">${ICO.clock()}${fmtTime(best)}</span>`:""}</div>`
            :`<span class="need">Terminá la parte ${ch.part}</span><span class="lock">${ICO.lock()}</span>`)+`</button>`;
   }
@@ -881,8 +908,9 @@ export function boot(hidden?: Record<string, unknown>) {
     const draw=()=>{ d.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
       d.querySelector("#cfgList").innerHTML=EDITION_WORLDS[tab].map(W=>{ const c=wc(W.id), on=typeof c.on==="boolean"?c.on:!W.lock;
         const head=`<div class="cfgwh"><b>${W.review?"":`Mundo ${W.id} · `}${escH(W.title)}</b>${W.lock?'<i>bloqueado de entrada</i>':""}</div>`;
-        if(!W.parts.length) return `<section class="cfgw off">${head}<p class="cfgnote">No tiene partes en esta vista: se ve «Próximamente».</p></section>`;
-        return `<section class="cfgw${on?"":" off"}" data-wbox="${W.id}">${head}<div class="cfgsel">`+
+        const tint=W.c?` style="--wc:${W.c};--wl:${W.l}"`:"";   /* el color de cada mundo, el mismo del carrusel */
+        if(!W.parts.length) return `<section class="cfgw off"${tint}>${head}<p class="cfgnote">No tiene partes en esta vista: se ve «Próximamente».</p></section>`;
+        return `<section class="cfgw${on?"":" off"}"${tint} data-wbox="${W.id}">${head}<div class="cfgsel">`+
           `<label>Mundo<select data-w="${W.id}" data-k="on">${opt(1,"Habilitado",on)}${opt(0,"Oculto",!on)}</select></label>`+
           (W.review?`<span class="cfgnote">Progreso: siempre todo abierto</span>`
                    :`<label>Progreso<select data-w="${W.id}" data-k="free">${opt(0,"En orden",!c.free)}${opt(1,"Sin progreso",!!c.free)}</select></label>`)+`</div>`+
@@ -1032,11 +1060,11 @@ export function boot(hidden?: Record<string, unknown>) {
     G.pr=0; G.fired=new Set();
   
     /* mundos: wm = mapa del mundo que se está jugando, worlds = filas de los mundos de este intento, wi = mundo actual (null si no corre) */
-    G.tries=0; G.pathLen=(shortest(map,S)||[]).length; /* adv: intentos fallidos y largo del camino más corto, para las estrellas */
+    G.tries=0; G.pathLen=map.tricks&&map.opt?map.opt:(shortest(map,S)||[]).length; G.tkb={s:"",t:0}; /* trucos: los pasos de la solución (las flechas del truco mueven a GENI); tkb = flechas rápidas */ /* adv: intentos fallidos y largo del camino más corto, para las estrellas */
     G.wm=map; G.worlds=map.worlds?pickWorlds(map):null; G.wi=null; G.keepW=false; G.conds=map.conds||["x","v"]; /* en el si siempre se elige el color: roja o verde */
     /* Python: el programa es texto (G.code); se lee con parsePy al tocar Ir */
     G.fun=/[OUkjcKJC]/.test(map.rows.join("")); G.nK=[...new Set(map.rows.join("").match(/[kjc]/g)||[])]; /* portales y llaves */
-    G.py=!!map.py; G.code=G.py?(PYCODE[map.id]??(map.pre??PY_START)):""; G.pyAst=null; $("game").classList.toggle("pymode",G.py);
+    G.py=!!map.py; G.code=G.py?(PYCODE[map.id]??(map.pre??PY_START)):""; G.pyAst=null; $("game").classList.toggle("pymode",G.py); $("game").classList.toggle("en",!!map.energy); /* energía: baterías violetas */
     G.tb=ED.kind==="python"&&(G.dyn||(G.py&&tools.includes("f"))); /* caja de funciones: niveles con funciones de la edición Python (bloques y código) */
     /* modo «Elegir» (cada línea con selects): obligatorio con pick:"only" (parte 2); en los demás niveles de código se elige con el botón */
     /* pick:"write" (partes 2.5 y 2.7): solo se escribe, sin el botón «Elegir» */
@@ -1061,7 +1089,7 @@ export function boot(hidden?: Record<string, unknown>) {
     else if(G.py&&G.pick) say("",ICO.code("#3776AB"),"¡Armá el programa en Python!","En cada línea elegí la orden · ＋ agrega una línea · Ir para probar");
     else if(G.py) say("",ICO.code("#3776AB"),"¡Escribí el programa en Python!","Tocá un comando de la izquierda para agregarlo · Ir para probar");
 
-    else if(map.ev) say("",ICO.robot(),"Tu robot espera tus teclas",map.energy?"Cuidá la energía: las baterías la llenan":map.presses?`Tenés ${map.presses} toques: hacé que cada uno rinda`:"Revisá «Mi robot», tocá Ir y apretá tus teclas");
+    else if(map.ev) say("",ICO.robot(),"Tu robot espera tus teclas",map.tricks?"Armá tus trucos en «Mi robot» · Apretá sus flechas rápido y el truco sale donde quede GENI":map.energy?"Cuidá la energía: las baterías la llenan":map.presses?`Tenés ${map.presses} toques: hacé que cada uno rinda`:"Revisá «Mi robot», tocá Ir y apretá tus teclas");
     else if(map.adv) say("",ICO.blocks(),"¡Una función que se llama a sí misma!",`Creá tu función y llamala adentro de ella misma: se repite hasta llegar a la estrella${G.nX||G.nV?" · Pintá las rojas y bailá en las verdes":""} · ${lim}`);
     else if(map.worlds) say("",ICO.ifq("#6366F1"),"¡El mapa cambia!",`Tu programa tiene que funcionar en todos los mapas · Normal: de a uno · Doble: todos a la vez · ${lim}`);
     else if((G.nV||G.nX)&&!tools.includes("i")&&!tools.includes("n")) say("",ICO.music("#11986A"),G.nX?"Pintá las rojas y bailá en las verdes":G.nV>1?"¡Bailá en las celdas verdes!":"¡Bailá en la celda verde!",`Después, a la estrella${map.cls===2?" · "+lim:""}`);
@@ -1143,7 +1171,7 @@ export function boot(hidden?: Record<string, unknown>) {
   function placeB(b,S,dx=0,dy=0){ b.bot.style.transform=`translate(${(S.c+dx)*b.step}px,${(S.r+dy)*b.step}px)`; }
   function resetB(b){ b.S=startState(b.wm); b.trail=0; b.moves=0;
     b.holder.querySelectorAll(".cell").forEach(el=>el.classList.remove("trail","got","flash","pnt","danced","flipped"));
-    b.holder.classList.remove("win","bump","wfail"); b.bot.dataset.look="r"; b.bot.classList.remove("happy","shake","moving","boogie","flip","pen");
+    b.holder.classList.remove("win","bump","wfail"); b.bot.dataset.look="r"; b.bot.classList.remove("happy","shake","moving","boogie","flip","spin","hop","pen");
     b.bot.classList.add("noanim"); placeB(b,b.S); void b.bot.offsetWidth; b.bot.classList.remove("noanim"); }
   /* un paso de un robot; loud: solo el primero hace sonar, así no suena todo dos veces */
   async function moveB(b,r,dir,loud){ const t=T(), bot=b.bot; bot.dataset.look=dir;
@@ -1217,7 +1245,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
     document.querySelectorAll("#canvas .running, #canvas .yes, #canvas .nope").forEach(b=>b.classList.remove("running","yes","nope"));
   
-    $("bot").dataset.look="r"; $("bot").classList.remove("happy","shake","moving","boogie","flip","pen","boom","dizzy","warpout","warpin","haskey","tired"); setFace(null); $("bot").querySelectorAll(".dz,.zz").forEach(e=>e.remove()); $("gBoard").classList.remove("kaboom"); placeNow();
+    $("bot").dataset.look="r"; $("bot").classList.remove("happy","shake","moving","boogie","flip","spin","hop","pen","boom","dizzy","warpout","warpin","haskey","tired"); setFace(null); $("bot").querySelectorAll(".dz,.zz").forEach(e=>e.remove()); $("gBoard").classList.remove("kaboom"); placeNow();
     pyMark(null);
     if(isMulti()&&G.B) G.B.forEach(resetB);
   
@@ -1769,8 +1797,9 @@ export function boot(hidden?: Record<string, unknown>) {
      el robot ya ganó, y hay una vista previa en un mapa libre donde se aprietan las teclas. Se entra desde el Mundo 4. Dentro de un nivel
      de eventos, «Mi robot» abre la misma lista en una ventana (sin vista previa), así el alumno no sale del nivel */
   const BENCH_ROWS=["R......",".#..B#.","...X...",".#...#.","..X.B..",".#...#.","......E"];
+  const BENCH_TRICK=["R.Y....",".#..B#.","...X..A",".#...#.","M.X.B..",".#...#.","...Y..E"]; /* con trucos: celdas de colores para probarlos */
   const BMAP={rows:BENCH_ROWS,cls:0,tools:"",title:"Mapa libre"};
-  let RB={from:"menu",modal:false,key:null,act:null,S:null,step:50,run:0,q:Promise.resolve()};
+  let RB={from:"menu",modal:false,key:null,act:null,S:null,step:50,run:0,q:Promise.resolve(),tkb:{s:"",t:0}};
   const benchBot=()=>$("rbBoard").querySelector(".robot");
   const benchCell=(r,c)=>$("rbBoard").querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
   /* flechas claras (gruesas, del color del texto) para teclas y acciones */
@@ -1786,6 +1815,7 @@ export function boot(hidden?: Record<string, unknown>) {
   function setSlotKey(i,k){ SAVE.robot.ev.forEach((x,j)=>{ if(x&&j!==i&&x.key===k) x.key=null; }); SAVE.robot.ev[i].key=k; }
   const keyTaken=(i,k,use)=>SAVE.robot.ev.some((x,j)=>x&&j<use&&j!==i&&x.key===k);
   function openBench(from,slot){ if(SCREEN==="game") stopRun(); RB.from=from; RB.modal=false; RB.key=null; RB.act=null;
+    const tk=trickOn(); BMAP.rows=tk?BENCH_TRICK:BENCH_ROWS; BMAP.tricks=tk?"tgh":undefined;
     setTop(ICO.robot(),"Taller de eventos"); show("rbench"); renderBench(); benchReset();
     if(slot!=null){ const el=$("rbSlots").querySelector(`[data-slot="${slot}"]`); if(el){ el.classList.add("hi"); setTimeout(()=>el.classList.remove("hi"),1600); el.scrollIntoView({block:"nearest"}); } } }
   function benchBack(){ RB.run++; renderMenu(); show("menu"); }
@@ -1805,7 +1835,16 @@ export function boot(hidden?: Record<string, unknown>) {
       h+=`</div>`; }
     h+=n<cap?`<button class="addev" data-badd>＋ Agregar evento</button>`:`<p class="evlim">Llegaste al límite: ${cap} ${cap===1?"evento":"eventos"}${cap<EVR.max?" · Superá niveles de eventos para ganar más lugares":""}</p>`;
     if(use<cap) h+=`<p class="evlim soft">Este nivel usa hasta ${use} ${use===1?"evento":"eventos"}</p>`;
-    return h; }
+    return h+tricksHTML(inLevel()?G.map.tricks||"":trickOn()?"tgh":""); }
+  /* «Mis trucos»: cada truco con sus flechas (se suman con los botones y ⌫ borra la última). only = los que se muestran */
+  function tricksHTML(only){ if(!only) return ""; const T=SAVE.robot.tricks;
+    return `<div class="trk"><h4>${ICO.flip("#B45309")}<span>Mis trucos</span></h4><p class="trk-sub">Apretá las flechas de un truco rápido, una detrás de otra: GENI se mueve con tus eventos y, al terminar, hace el truco en la celda donde quedó</p>`+
+      [...only].map(a=>{ const q=T[a]||"", iss=trickIssue(T,a,only), I=TRK[a];
+        return `<div class="trc" data-trk="${a}" style="--c:${I.c}"><div class="trc-h"><span class="trc-ic">${trickIco(a,"#fff")}</span><b>${I.name}</b><span class="trc-col">en la ${I.col}</span></div>`+
+          `<div class="trc-seq">${q?[...q].map(k=>`<span class="kcap">${arwSVG(k)}</span>`).join(""):`<span class="trc-empty">sin flechas</span>`}</div>`+
+          `<div class="trc-btns">${[..."urdl"].map(k=>`<button class="kpb" data-tadd="${a}:${k}"${q.length>=TRICK_MAX?" disabled":""} aria-label="Sumar ${KEYNAME[k]}">${arwSVG(k)}</button>`).join("")}<button class="kpb trc-del" data-tdel="${a}"${q?"":" disabled"} aria-label="Borrar la última flecha">⌫</button></div>`+
+          (iss?`<p class="trc-err">${trickMsg(iss)}</p>`:`<p class="trc-ok">${ICO.check()} ¡Listo para usar!</p>`)+`</div>`; }).join("")+`</div>`; }
+  const trickIco=(a,c)=>a==="t"?ICO.flip(c):a==="g"?ICO.spin(c):ICO.hop(c);
   function renderBench(){ fixSkin(); const cap=slotsNow(), ev=SAVE.robot.ev;
     if(!evCount()) ev.push({key:null,body:[]}); /* siempre se ve un evento para empezar */
     const n=evCount();
@@ -1831,19 +1870,37 @@ export function boot(hidden?: Record<string, unknown>) {
       if(cell&&BMAP.rows[RB.S.r][RB.S.c]==="E"){ const [x,y]=center(cell); burst(x,y,RAIN,18,6); floatText(x,y-24,"¡Llegó!","#11986A"); SND.add(); }
       return true; }
     const r=tryAct(BMAP,RB.S,ACTS[a.t]), cell=benchCell(RB.S.r,RB.S.c), [x,y]=center(cell);
-    if(!r.ok){ SND.crash(); floatText(x,y-22,a.t==="paint"?"Solo las rojas":"Acá no","#FF5A62"); bot.classList.add("shake"); setTimeout(()=>bot.classList.remove("shake"),400); await sleep(t*.8); return false; }
+    if(!r.ok){ SND.crash(); floatText(x,y-22,a.t==="paint"?"Solo las rojas":TRK_OF[a.t]?`Solo en la ${TRK[TRK_OF[a.t]].col}`:"Acá no","#FF5A62"); bot.classList.add("shake"); setTimeout(()=>bot.classList.remove("shake"),400); await sleep(t*.8); return false; }
     RB.S=r.S;
+    if(TRK_OF[a.t]){ trickAnim(bot,cell,a.t,true); await sleep(t*2.2); bot.classList.remove("flip","spin","hop"); return true; }
     if(a.t==="paint"){ cell.classList.add("pnt"); SND.paint(); burst(x,y,["#4C8DF6","#2563C9","#9CC3FF","#FFFFFF"],14,4); floatText(x,y-24,"¡Pintada!","#2563C9"); }
     else { bot.classList.remove("boogie"); void bot.offsetWidth; bot.classList.add("boogie"); SND.dance(); cell.classList.add("danced"); burst(x,y,["#1EC48C","#FFC21A","#FF6FB5","#FFFFFF"],16,5); }
     await sleep(t); bot.classList.remove("boogie"); return true; }
   /* la tecla k hace lo de cada evento que la tenga */
   function benchPress(k){ const cap=evCap(), run=RB.run, kb=$("rbPad").querySelector(`[data-k="${k}"]`); if(kb){ kb.classList.add("hit"); setTimeout(()=>kb.classList.remove("hit"),220); }
-    const evs=SAVE.robot.ev.filter((s,i)=>s&&s.key===k&&s.body.length&&i<cap); if(!evs.length) return;
-    RB.q=RB.q.then(async()=>{ for(const e of evs) for(const a of e.body.slice(0,evActs())){ if(run!==RB.run) return; if(!await benchAct(a,run)) break; } }).catch(()=>{}); }
+    const evs=SAVE.robot.ev.filter((s,i)=>s&&s.key===k&&s.body.length&&i<cap), trick=BMAP.tricks?trickFeed(RB.tkb,k,BMAP.tricks):null; if(!evs.length&&!trick) return;
+    RB.q=RB.q.then(async()=>{ for(const e of evs) for(const a of e.body.slice(0,evActs())){ if(run!==RB.run) return; if(!await benchAct(a,run)) break; }
+      if(trick&&run===RB.run) await benchAct({t:TRK[trick].act},run); }).catch(()=>{}); }
+  /* trucos: suma la flecha k a las rápidas (tb = {s, t}); si pasó más de TRICK_GAP desde la anterior, empieza de nuevo. Devuelve el truco que
+     se completó (y vacía las flechas) o null. Muestra las flechas arriba de las teclas */
+  function trickFeed(tb,k,only){ if(!TRICK_KEYS.includes(k)) return null; const now=performance.now();
+    if(now-tb.t>TRICK_GAP) tb.s=""; tb.s=(tb.s+k).slice(-TRICK_MAX); tb.t=now;
+    const a=trickMatch(trickReady(SAVE.robot.tricks,only),tb.s); showTbuf(tb.s,a); if(a) tb.s=""; return a; }
+  /* las flechas rápidas, en una tira que se apaga sola (la barra muestra el tiempo para la siguiente) */
+  let TBUF_T=0;
+  function showTbuf(s,a){ let el=$("tbuf"); if(!el){ el=document.createElement("div"); el.id="tbuf"; el.setAttribute("aria-live","polite"); document.body.appendChild(el); }
+    el.innerHTML=[...s].map(k=>`<span class="kcap">${arwSVG(k)}</span>`).join("")+(a?`<b style="--c:${TRK[a].c}">${trickIco(a,"#fff")}${TRK[a].name}!</b>`:`<i class="tb-bar" style="animation-duration:${TRICK_GAP}ms"></i>`);
+    el.className="show"+(a?" done":""); clearTimeout(TBUF_T); TBUF_T=setTimeout(()=>{ el.className=""; },a?1100:TRICK_GAP); }
+  /* animación de un truco (también en el taller): voltereta, giro o salto */
+  function trickAnim(bot,cell,kind,ok){ bot.classList.remove("flip","spin","hop"); void bot.offsetWidth; bot.classList.add(kind==="flip"?"flip":kind);
+    (SND[kind]||SND.flip)(); if(!ok||!cell) return; const [x,y]=center(cell), I=TRK[TRK_OF[kind]];
+    cell.classList.add("flipped"); burst(x,y,kind==="flip"?["#FFC21A","#FFE27A","#FFFFFF"]:kind==="spin"?["#3B82F0","#9CC3FF","#FFFFFF"]:["#A0673A","#E2B98F","#FFFFFF"],16,5); floatText(x,y-24,`¡${I.name}!`,I.c); }
   /* cambio en los eventos: se guarda y, si es la ventana de un nivel, el nivel los toma al instante */
   function benchSet(fn){ fn(); persist(); SND.add(); renderBench(); if(RB.modal&&G&&G.ev){ syncEvs(); renderProg(); renderKeypad(); } }
-  function benchClick(e){ const t=e.target.closest&&e.target.closest("[data-badd],[data-bk],[data-pkey],[data-bact],[data-ppow],[data-bdel],#rbReset,#rbPad [data-k]"); if(!t) return;
-    const ev=SAVE.robot.ev;
+  function benchClick(e){ const t=e.target.closest&&e.target.closest("[data-badd],[data-bk],[data-pkey],[data-bact],[data-ppow],[data-bdel],[data-tadd],[data-tdel],#rbReset,#rbPad [data-k]"); if(!t) return;
+    const ev=SAVE.robot.ev, T=SAVE.robot.tricks;
+    if(t.dataset.tadd){ const [a,k]=t.dataset.tadd.split(":"); if((T[a]||"").length>=TRICK_MAX) return; return benchSet(()=>{ T[a]=(T[a]||"")+k; }); }
+    if(t.dataset.tdel){ const a=t.dataset.tdel; return benchSet(()=>{ T[a]=(T[a]||"").slice(0,-1); }); }
     if(t.id==="rbReset") return benchReset();
     if(t.dataset.k) return benchPress(t.dataset.k);
     if(t.hasAttribute("data-badd")){ if(ev.length>=slotsNow()) return; return benchSet(()=>{ ev.push({key:null,body:[]}); RB.key=ev.length-1; RB.act=null; }); }
@@ -1859,7 +1916,7 @@ export function boot(hidden?: Record<string, unknown>) {
     if(inB&&SAVE.robot.ev.some((s,i)=>s&&s.key===c&&s.body.length&&i<evCap())){ e.preventDefault(); if(!e.repeat) benchPress(c); } });
   /* dentro de un nivel: la lista de eventos en una ventana, sin vista previa (el alumno sigue en su nivel) */
   function openRobotModal(slot){ if(!G||!G.ev) return; changed(); RB.modal=true; RB.key=null; RB.act=null;
-    const d=openModal(`<span class="mico">${ICO.robot()}</span><h2>Eventos de mi robot</h2><p>Estás en <b>${escH(G.map.title)}</b>. Tu robot escucha hasta <b>${slotsNow()}</b> eventos${(G.map.acts||1)>1?` y cada tecla hace hasta <b>${G.map.acts}</b> acciones`:""}.</p><div class="rbmcap"><span class="rbcap" id="rbmCap"></span></div><div id="rbmSlots"></div><div class="mbtns"><button class="mbtn" data-later>Listo</button></div>`);
+    const d=openModal(`<span class="mico">${ICO.robot()}</span><h2>Eventos de mi robot</h2><p>Estás en <b>${escH(G.map.title)}</b>. Tu robot escucha hasta <b>${slotsNow()}</b> eventos${(G.map.acts||1)>1?` y cada tecla hace hasta <b>${G.map.acts}</b> acciones`:""}.${G.map.tricks?" Abajo armás tus trucos.":""}</p><div class="rbmcap"><span class="rbcap" id="rbmCap"></span></div><div id="rbmSlots"></div><div class="mbtns"><button class="mbtn" data-later>Listo</button></div>`);
     d.querySelector(".mbox").classList.add("rbm"); d.addEventListener("click",benchClick);
     d.querySelector("[data-later]").onclick=()=>{ closeModal(); RB.modal=false; syncEvs(); renderPalette(); changed(); };
     renderBench();
@@ -2176,7 +2233,9 @@ export function boot(hidden?: Record<string, unknown>) {
   /* ---------- eventos: tras Ir, GENI espera y cada tecla hace la pila de acciones de sus eventos ---------- */
   const keypadState=()=>{ const el=$("keypad"); if(el) el.classList.toggle("off",!G.listen); };
   /* teclas que hay en juego: las del nivel (guiado) o las que el alumno eligió en sus eventos (libre) */
-  const evKeys=()=>G.free?[...new Set(Object.values(G.evs).map(e=>e.key).filter(Boolean))]:G.keys;
+  /* con trucos también van las flechas de los trucos que andan (aunque no tengan evento) */
+  const trickKeys=()=>G.map.tricks?Object.values(trickReady(SAVE.robot.tricks,G.map.tricks)).join(""):"";
+  const evKeys=()=>{ const ks=G.free?[...new Set(Object.values(G.evs).map(e=>e.key).filter(Boolean))]:G.keys; return [...new Set([...ks,...[..."udlr"].filter(k=>trickKeys().includes(k))])]; };
   /* botones de tecla en pantalla (para tablet o sin teclado), debajo del tablero, y el botón «Ordenar» de los eventos */
   function renderKeypad(){ let el=$("keypad");
     if(!G.ev){ if(el) el.remove(); return; }
@@ -2188,7 +2247,7 @@ export function boot(hidden?: Record<string, unknown>) {
   async function doAct(a){
     const id=G.run, before=G.S, r=a.t==="move"?tryMove(G.wm,G.S,a.dir):tryAct(G.wm,G.S,ACTS[a.t]);
     if(a.t==="move") await animate(r,a.dir); else await animateAct(r,a.t);
-    if(G.map.energy&&id===G.run){ G.S=drain(G.wm,before,r); renderStatus(); if(r.bat){ const [x,y]=center($("bot")); floatText(x,y-44,"¡Energía llena!","#11986A"); } }
+    if(G.map.energy&&id===G.run){ G.S=drain(G.wm,before,r); renderStatus(); if(r.bat){ const [x,y]=center($("bot")); floatText(x,y-44,"¡Energía llena!","#7C3AED"); } }
     return r; }
   /* GENI no puede seguir: se queda sin energía (se duerme) o sin toques; después de la animación el nivel vuelve a empezar (los eventos quedan) */
   function giveUp(face,cls,ms,icon,title,sub){ const id=G.run, bot=$("bot"), alive=()=>G&&G.run===id&&SCREEN==="game";
@@ -2222,13 +2281,15 @@ export function boot(hidden?: Record<string, unknown>) {
     if(!G.listen){ SND.nope(); return G.live&&!G.prog.some(b=>b.t==="listen")
       ?say("warn",ICO.key(),"Los eventos no se escuchan","Poné «escuchar eventos» debajo de «al tocar» y tocá Ir")
       :say("warn",ICO.robot(),"Tocá Ir primero","Después apretá las teclas para mover a GENI"); }
-    const id=G.run; G.kq=G.kq.then(()=>press(k,id)).catch(()=>{}); }
-  /* la tecla k hace TODA la pila de cada evento que la tenga (de arriba hacia abajo), en orden; una pila se corta si choca o se equivoca */
-  async function press(k,id){ if(!G||!G.listen||id!==G.run) return;
+    /* trucos: el tiempo se mide al apretar (no cuando termina la animación); el truco va a la fila después de la última flecha */
+    const id=G.run, trick=G.map.tricks?trickFeed(G.tkb,k,G.map.tricks):null; G.kq=G.kq.then(()=>press(k,id,trick)).catch(()=>{}); }
+  /* la tecla k hace TODA la pila de cada evento que la tenga (de arriba hacia abajo), en orden; una pila se corta si choca o se equivoca.
+     Con trucos, después de sus eventos GENI hace el truco que completó esta flecha (trick) en la celda donde quedó */
+  async function press(k,id,trick=null){ if(!G||!G.listen||id!==G.run) return;
     document.querySelectorAll("#canvas .err").forEach(x=>x.classList.remove("err"));
     const kb=document.querySelector(`#keypad [data-k="${k}"]`); if(kb){ kb.classList.add("hit"); setTimeout(()=>kb.classList.remove("hit"),220); }
     const ids=Object.keys(G.evs).filter(i=>G.evs[i].key===k&&G.evs[i].body.length);
-    if(!ids.length){ SND.nope(); const [x,y]=center($("bot")); floatText(x,y-24,"¿Qué hago?","#8B5CF6");
+    if(!ids.length&&!trickKeys().includes(k)){ SND.nope(); const [x,y]=center($("bot")); floatText(x,y-24,"¿Qué hago?","#8B5CF6");
       return say("warn",ICO.key(),"Esa tecla no tiene evento",`Entrá al taller con «Mi robot» y elegí la tecla ${keyLabel(k)} para un evento`); }
     if(G.map.presses){ if(G.pr>=G.map.presses) return; G.pr++; renderPresses(); }
     for(const eid of ids){ const e=G.evs[eid], ev=evEl(eid), body=evBodyOf(e); G.fired.add(eid);
@@ -2236,6 +2297,7 @@ export function boot(hidden?: Record<string, unknown>) {
         document.querySelectorAll("#canvas .on").forEach(x=>x.classList.remove("on")); if(ev) ev.classList.add("on");
         const ae=document.querySelector(`#canvas .blk[data-a="@${eid}:${i}"]`); if(ae) ae.classList.add("on");
         const r=await doAct(body[i]); if(evAfter(r,id,"@"+eid+":"+i)) return; if(r.k!=="ok") break; } }
+    if(trick&&id===G.run&&G.listen){ const r=await doAct({t:TRK[trick].act}); if(evAfter(r,id,null)) return; }
     if(G.map.presses&&G.pr>=G.map.presses&&id===G.run&&G.listen) noPresses(); }
   addEventListener("keydown",e=>{ if(!G||SCREEN!=="game"||!G.ev||e.ctrlKey||e.metaKey||e.altKey||$("modal")) return;
     /* selector de tecla abierto: la próxima tecla permitida queda asignada (Esc cancela; si se cerró la ventana, se olvida) */
@@ -2294,6 +2356,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
       let r;
   
+      const before=G.S;
       if(ev.t==="move"){ r=tryMove(G.wm,G.S,ev.dir); await animate(r,ev.dir); }
   
       else { r=tryAct(G.wm,G.S,ACTS[ev.t]); await animateAct(r,ev.t); }
@@ -2301,6 +2364,9 @@ export function boot(hidden?: Record<string, unknown>) {
       if(id!==G.run) return;
   
       ctx.moves++;
+      /* energía (límite de pasos): cada acción gasta 1 y una batería nueva la llena; sin energía GENI se duerme y se vuelve a empezar */
+      if(G.map.energy&&r.k==="ok"){ G.S=drain(G.wm,before,r); renderStatus(); if(r.bat){ const [x,y]=center($("bot")); floatText(x,y-44,"¡Energía llena!","#7C3AED"); }
+        if(tired(G.map,G.S)){ G.ctx=null; setBusy(false); return exhaust(); } }
   
       if(r.k!=="ok"){ res=r; break; }
   
@@ -2350,13 +2416,14 @@ export function boot(hidden?: Record<string, unknown>) {
   
       if(r.ok) floatText(x,y-24,"¡Pintada!","#2563C9"); }
   
+    else if(G.map.tricks&&TRK_OF[kind]) trickAnim(bot,c,kind,r.ok); /* trucos: voltereta, giro o salto, cada uno con lo suyo */
     else if(kind==="flip"){ bot.classList.remove("flip"); void bot.offsetWidth; bot.classList.add("flip"); SND.flip();
       if(r.ok){ c.classList.add("flipped"); burst(x,y,["#FFC21A","#3B82F0","#A0673A","#FFFFFF"],16,5); floatText(x,y-24,"¡Voltereta!","#7C3AED"); } }
     else { bot.classList.remove("boogie"); void bot.offsetWidth; bot.classList.add("boogie"); SND.dance();
-  
+
       if(r.ok){ c.classList.add("danced"); burst(x,y,["#1EC48C","#FFC21A","#FF6FB5","#FFFFFF"],16,5); floatText(x,y-24,"♪ ♫","#11986A"); } }
-  
-    await sleep(t); bot.classList.remove("boogie","flip");
+
+    await sleep(t); bot.classList.remove("boogie","flip","spin","hop");
   
     renderStatus();
   
@@ -2401,7 +2468,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
     if(r.bat){ const c=cellEl(G.S.r,G.S.c); c.classList.add("got"); SND.bat();
   
-      const [x,y]=center(c); burst(x,y,["#1EC48C","#7BE6BD","#FFC21A","#FFFFFF"],22,6); floatText(x,y-24,"+1 ⚡","#11986A"); }
+      const [x,y]=center(c); burst(x,y,G.map.energy?["#A855F7","#D8B4FE","#F0ABFC","#FFFFFF"]:["#1EC48C","#7BE6BD","#FFC21A","#FFFFFF"],22,6); floatText(x,y-24,"+1 ⚡",G.map.energy?"#7C3AED":"#11986A"); }
     if(r.gotKey){ const c=cellEl(G.S.r,G.S.c); c.classList.add("got"); SND.key(); setFace("wow",t*1.8);
       const [x,y]=center(c), kc=KCOL[r.gotKey]; burst(x,y,[kc[0],kc[1],"#FFFFFF","#FFC21A"],26,7); floatText(x,y-26,`¡Llave ${kc[2].toLowerCase()}!`,kc[0]==="#FFC21A"?"#B98500":kc[0]); }
   
@@ -2434,7 +2501,8 @@ export function boot(hidden?: Record<string, unknown>) {
       let gained=0, opened=[], evWon=null;
       const map=G.map, part=map.id!=="custom"&&map.part, wasDone=part&&partDone(SAVE.stars,part), lockedSec=lockedSecrets();
       if(G.map.id!=="custom"){ const old=SAVE.stars[G.map.id]||0;
-        if(k>old){ const before=groupsNow(), capB=evCap(), actB=evActs(); SAVE.stars[G.map.id]=k; gained=k-old; persist(); renderTopStars();
+        if(k>old){ const before=groupsNow(), capB=evCap(), actB=evActs(), acroB=acroOk(); SAVE.stars[G.map.id]=k; gained=k-old; persist(); renderTopStars();
+          if(!acroB&&acroOk()&&!PROFE) setTimeout(()=>toast(ICO.unlock(),"¡Ganaste una cara de premio: Acróbata! Buscala en el taller"),2400);
           if(evCap()>capB||evActs()>actB) evWon=[capB,evCap(),actB,evActs()];
           opened=groupsNow().filter((s,i)=>s.open&&!before[i].open).map(s=>s.g.title); } }
       let sub;
@@ -2471,6 +2539,8 @@ export function boot(hidden?: Record<string, unknown>) {
 
     if(res.k==="bad"){ const el=!G.py&&last&&document.querySelector(`#canvas .blk[data-a="${last}"]`); el&&el.classList.add("err"); if(G.py) pyMark(last,"err");
   
+      if(G.map.tricks&&TRK[res.why]){ const I=TRK[res.why], here=G.wm.rows[G.S.r][G.S.c], other=Object.keys(TRICK_CELL).find(a=>TRICK_CELL[a]===here);
+        return say("err",trickIco(res.why,"#FF5A62"),`¡Ahí no va ${I.art} ${I.name.toLowerCase()}!`,other?`En la ${TRK[other].col} va ${TRK[other].art} ${TRK[other].name.toLowerCase()}`:`${I.name} va en la ${I.col} · ¿Apretaste las flechas muy rápido sin querer?`); }
       if(res.why==="t") return say("err",ICO.flip("#FF5A62"),"¡Ahí no va la voltereta!","Solo en las celdas de colores (amarillas, azules, marrones…)"+(G.tools.includes("e")?": usá el si no":""));
       return res.why==="p"?say("err",ICO.brush("#FF5A62"),"¡Esa celda no era roja!","Solo se pintan las rojas"+(G.tools.includes("i")?": usá el bloque si":""))
   
@@ -2488,6 +2558,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
     if(g.red) return say("warn",ICO.brush("#FF5A62"),g.red>1?`Faltan pintar ${g.red} rojas`:"Falta pintar 1 roja",`Pintá todas las rojas${toStar}`);
   
+    if(g.multi&&G.map.tricks) return say("warn",ICO.flip("#B45309"),g.multi>1?`Faltan ${g.multi} trucos`:"Falta 1 truco","Voltereta en la amarilla, giro en la azul y salto en la marrón · Armalos en «Mi robot» y apretá sus flechas rápido");
     if(g.multi) return say("warn",ICO.flip("#7C3AED"),g.multi>1?`Faltan ${g.multi} volteretas`:"Falta 1 voltereta","En cada celda de color (que no sea roja), ¡voltereta!");
     if(g.green) return say("warn",ICO.music("#11986A"),g.green>1?`Faltan bailar en ${g.green} verdes`:"Falta bailar en 1 verde","En cada verde, ¡a bailar!");
   
@@ -2664,7 +2735,8 @@ export function boot(hidden?: Record<string, unknown>) {
     $("skins").innerHTML=SKINS.map((s,i)=>{ const own=skinOwned(s), on=SAVE.skin===s.id;
       if(!own&&s.secret) return `<button class="skin secret" data-s="${s.id}" style="--i:${i}"><svg class="prev" viewBox="-50 -50 100 100">${robotSVG({skin:s.id,face:"normal"})}</svg><b>Robot secreto</b><span class="tag">${ICO.lock("#22D3FF")}¿Cómo se gana?</span></button>`;
       return `<button class="skin${on?" on":""}${!own&&w<s.price?" poor":""}" data-s="${s.id}" style="--i:${i}"><svg class="prev" viewBox="-50 -50 100 100" data-look="r">${robotSVG({skin:s.id})}</svg><b>${s.name}</b>${promoOnly(s)?`<span class="freetag">Gratis hasta las 17:30</span>`:""}${shopTag(on,own,s.id,s.price)}</button>`; }).join("");
-    $("faces").innerHTML=FACES.map((s,i)=>{ const own=SAVE.faces.includes(s.id), on=SAVE.face===s.id;
+    $("faces").innerHTML=shopFaces().map((s,i)=>{ const own=faceOwned(s), on=SAVE.face===s.id;
+      if(s.prize&&!own) return `<button class="skin secret" data-f="${s.id}" style="--i:${i}"><svg class="prev" viewBox="-50 -50 100 100" data-look="r">${robotSVG({skin:"robi",face:s.id})}</svg><b>${s.name}</b><span class="tag">${ICO.lock("#22D3FF")}¿Cómo se gana?</span></button>`;
       return `<button class="skin${on?" on":""}${!own&&w<s.price?" poor":""}" data-f="${s.id}" style="--i:${i}"><svg class="prev" viewBox="-50 -50 100 100" data-look="r">${robotSVG({skin:"robi",face:s.id})}</svg><b>${s.name}</b>${shopTag(on,own,s.id,s.price)}</button>`; }).join("");
     $("bodies").innerHTML=Object.entries(BODIES).map(([id,c])=>`<button class="sw" data-b="${id}" style="--c:${c[0]}" title="${c[1]}" aria-label="${c[1]}" aria-pressed="${SAVE.body===id}"></button>`).join("");
     $("accents").innerHTML=Object.entries(ACCENTS).map(([id,c])=>`<button class="sw" data-a="${id}" style="--c:${c[0]}" title="${c[2]}" aria-label="${c[2]}" aria-pressed="${SAVE.color===id}"></button>`).join("");
@@ -2681,7 +2753,9 @@ export function boot(hidden?: Record<string, unknown>) {
     if(sec){ bumpEl(b,"no"); SND.nope(); return toast(ICO.lock("#22D3FF"),`Robot secreto: ${SECRETS[sec.secret].hint}`); }
     buyItem(b,SKINS,skinOwned,(s,bought)=>{ if(!bought&&SAVE.skin===s.id) return; SAVE.skin=s.id; if(bought) SAVE.owned.push(s.id); persist(); if(!bought){ SND.snap(); renderShop(true); } else toast(ICO.unlock(),`¡Nuevo diseño: ${s.name}!`); }); };
   $("faces").onclick=e=>{ const b=e.target.closest(".skin"); if(!b) return;
-    buyItem(b,FACES,s=>SAVE.faces.includes(s.id),(s,bought)=>{ if(!bought&&SAVE.face===s.id) return; SAVE.face=s.id; if(bought) SAVE.faces.push(s.id); persist(); if(!bought){ SND.snap(); renderShop(true); } else toast(ICO.unlock(),`¡Nueva cara: ${s.name}!`); }); };
+    const pz=FACES.find(x=>x.id===b.dataset.f&&x.prize&&!faceOwned(x));
+    if(pz){ bumpEl(b,"no"); SND.nope(); return toast(ICO.lock("#22D3FF"),"Cara de premio: superá «Combos avanzados», en los niveles avanzados del mundo Eventos"); }
+    buyItem(b,FACES,faceOwned,(s,bought)=>{ if(!bought&&SAVE.face===s.id) return; SAVE.face=s.id; if(bought) SAVE.faces.push(s.id); persist(); if(!bought){ SND.snap(); renderShop(true); } else toast(ICO.unlock(),`¡Nueva cara: ${s.name}!`); }); };
   $("bodies").onclick=e=>{ const b=e.target.closest(".sw"); if(!b) return; SAVE.body=b.dataset.b; persist(); SND.add(); renderShop(true); };
   $("accents").onclick=e=>{ const b=e.target.closest(".sw"); if(!b) return; SAVE.color=b.dataset.a; persist(); SND.add(); renderShop(true); };
   
@@ -2759,31 +2833,43 @@ export function boot(hidden?: Record<string, unknown>) {
   const stGroups=()=>[["Personaje",["R","E"]],["Terreno",["#","B"]],["Colores",ED.kind==="normal"?["X","V","Y","A","M"]:["X","V"]],["Portales",["O","U"]],["Llaves y puertas",["k","K","j","J","c","C"]]];
   const stTools=()=>PY_ED?"rfvwipb":ED.kind==="chicos"?"rnpb":"rnpbtief"; /* bloques disponibles al probar: todos los de la edición */
   const stSizes=()=>ED.kind==="chicos"?[5,6,7,8]:[6,7,8,9,10];
-  const stBtn=ch=>`<button class="sttool" data-t="${ch}" aria-pressed="false" title="${ST_NAME[ch]}">${ST_ART[ch]?ST_ART[ch]():stSwatch(ch)}<span>${ST_NAME[ch]}</span></button>`;
+  /* con límite de pasos (energía) las baterías son violetas: llenan los pasos de GENI */
+  const stName=ch=>ch==="B"&&ST&&ST.energy?"Batería violeta":ST_NAME[ch];
+  const stBtn=ch=>`<button class="sttool" data-t="${ch}" aria-pressed="${!!ST&&ST.tool===ch}" title="${stName(ch)}">${ST_ART[ch]?ST_ART[ch]():stSwatch(ch)}<span>${stName(ch)}</span></button>`;
   let ST=null; const ST_PLAYED={};
   const stBlank=s=>[...Array(s)].map(()=>Array(s).fill("."));
   const stRows=()=>ST.grid.map(r=>r.join(""));
+  /* lo que eligió el autor: cómo se resuelve (seq = bloques o código, ev = eventos; Python no tiene eventos), pasos de GENI y límite de bloques */
+  const stCfg=()=>({mode:PY_ED?"seq":ST.mode,energy:ST.energy,max:ST.mode==="ev"&&!PY_ED?0:ST.max});
+  const stSig=(rows,c)=>rows.join("|")+"/"+(c.mode||"seq")+"/"+(c.energy||0)+"/"+(c.max||0);
+  const stCheck=rows=>studioCheck(rows,{energy:ST.energy,ev:stCfg().mode==="ev"});
+  const unitOf=()=>PY_ED?"líneas":"bloques";
+  /* chips de un nivel propio (tarjeta del menú y cabecera del estudio) */
+  function stBadges(l){ const ev=l.mode==="ev"&&!PY_ED;
+    return `<span class="stbadges"><span class="stb ${ev?"ev":"seq"}">${ev?"Eventos":PY_ED?"Código":"Secuencia"}</span>`+
+      (l.energy?`<span class="stb en">⚡ ${l.energy} pasos</span>`:"")+(l.max&&!ev?`<span class="stb mx">≤ ${l.max} ${PY_ED?"líneas":"bloques"}</span>`:"")+`</span>`; }
 
   function openStudio(sel){
     if(!Array.isArray(SAVE.studio)) SAVE.studio=[];
-    $("stPal").innerHTML=stGroups().map(([g,ids])=>`<div class="stgrp"><h4>${g}</h4><div class="sttools">${ids.map(stBtn).join("")}</div></div>`).join("")+`<div class="stgrp"><div class="sttools">${stBtn(".")}</div></div>`;
     const tool=ST?ST.tool:"#"; ST=null; stLoad(sel==null?0:Math.min(sel,SAVE.studio.length),tool);
     show("studio"); setTop(ICO.pencil(),"Mi estudio"); stDraw();
   }
+  function stPalDraw(){ $("stPal").innerHTML=stGroups().map(([g,ids])=>`<div class="stgrp"><h4>${g}</h4><div class="sttools">${ids.map(stBtn).join("")}</div></div>`).join("")+`<div class="stgrp"><h4>Goma</h4><div class="sttools">${stBtn(".")}</div></div>`; }
   function stLoad(i,tool){
     const L=SAVE.studio[i], sizes=stSizes();
-    ST={i,tool:tool||(ST&&ST.tool)||"#",name:L?L.name:`Mi nivel ${i+1}`,grid:L?L.rows.map(r=>r.split("")):stBlank(ED.kind==="chicos"?6:8),undo:[],redo:[],stroke:null,snap:null};
+    ST={i,tool:tool||(ST&&ST.tool)||"#",name:L?L.name:`Mi nivel ${i+1}`,grid:L?L.rows.map(r=>r.split("")):stBlank(ED.kind==="chicos"?6:8),undo:[],redo:[],stroke:null,snap:null,
+      mode:L&&L.mode==="ev"&&!PY_ED?"ev":"seq",energy:L?L.energy||0:0,max:L?L.max||0:0,hover:null};
     $("stName").value=ST.name; $("stSize").innerHTML=sizes.map(s=>`<button data-s="${s}" aria-pressed="false">${s}×${s}</button>`).join("");
-    document.querySelectorAll("#stPal .sttool").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===ST.tool));
+    stPalDraw();
     if(L&&!sizes.includes(ST.grid.length)) $("stSize").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"));
     stDraw();
   }
-  /* guarda el nivel que se está editando; si el mapa cambió respecto del que se ganó, pierde el sello */
-  function stSave(){ if(!ST) return; const rows=stRows(), prev=SAVE.studio[ST.i], same=!!prev&&prev.rows.join("|")===rows.join("|");
-    SAVE.studio[ST.i]={name:ST.name,rows,done:same&&!!prev.done,blocks:same&&prev.done?prev.blocks:0}; persist(); }
+  /* guarda el nivel que se está editando; si el mapa o lo que eligió el autor cambió respecto del que se ganó, pierde el sello */
+  function stSave(){ if(!ST) return; const rows=stRows(), prev=SAVE.studio[ST.i], c=stCfg(), same=!!prev&&stSig(prev.rows,prev)===stSig(rows,c);
+    SAVE.studio[ST.i]={name:ST.name,rows,...c,done:same&&!!prev.done,blocks:same&&prev.done?prev.blocks:0}; persist(); }
   function stDraw(){
     if(!ST) return;
-    const wrap=$("stWrap"), w=Math.max(260,Math.min(720,wrap.clientWidth-26)), h=Math.max(300,innerHeight-250);
+    const wrap=$("stWrap"), w=Math.max(260,Math.min(720,wrap.clientWidth-26)), h=Math.max(300,innerHeight-330);
     buildBoard($("stBoard"),stRows(),false,w,h);
     $("stSize").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.s===ST.grid.length));
     $("stUndo").disabled=!ST.undo.length; $("stRedo").disabled=!ST.redo.length;
@@ -2791,17 +2877,44 @@ export function boot(hidden?: Record<string, unknown>) {
   }
   function stSlots(){ let h=""; const n=SAVE.studio.length;
     for(let i=0;i<ST_MAX;i++){ const L=SAVE.studio[i], on=ST.i===i;
-      h+=L?`<div class="stslot${on?" on":""}${L.done?" done":""}" data-i="${i}" role="button" tabindex="0">${L.done?`<span class="stseal" title="Lo resolviste">${starIco(true)}</span>`:""}${miniMap(L.rows,8)}<b>${escH(L.name)}</b><button class="stx" data-del="${i}" aria-label="Borrar nivel ${i+1}">×</button></div>`
+      h+=L?`<div class="stslot${on?" on":""}${L.done?" done":""}" data-i="${i}" role="button" tabindex="0">${L.done?`<span class="stseal" title="Lo resolviste">${starIco(true)}</span>`:""}${miniMap(L.rows,8,L.energy?"en":"")}<b>${escH(L.name)}</b><button class="stx" data-del="${i}" aria-label="Borrar nivel ${i+1}">×</button></div>`
         :`<div class="stslot empty${i===n?"":" far"}${on?" on":""}" data-i="${i}" role="button" tabindex="${i===n?0:-1}"><span class="plus">+</span><b>Nivel ${i+1}</b></div>`; }
     $("stSlots").innerHTML=h; }
-  /* panel «Tu nivel»: chequeo en vivo y datos del mapa */
+  /* panel «Tu nivel»: cómo se resuelve, límites, chequeo en vivo y datos del mapa */
   function stRefresh(){
-    const rows=stRows(), c=studioCheck(rows), s=rows.join(""), one=ch=>s.split(ch).length===2, L=SAVE.studio[ST.i];
+    const rows=stRows(), c=stCheck(rows), s=rows.join(""), one=ch=>s.split(ch).length===2, L=SAVE.studio[ST.i];
+    $("studio").classList.toggle("en",ST.energy>0);
     const lines=[[one("R"),"Tiene robot"],[one("E"),"Tiene estrella"]].concat(c.issues.filter(x=>!/robot|estrella/i.test(x)&&x!=="No hay camino hasta la estrella").map(x=>[false,x]),[[c.ok,"Se puede ganar"]]);
     $("stCheck").innerHTML=lines.map(([ok,t])=>`<div class="stck ${ok?"ok":"no"}"><i>${ok?"✔":"✘"}</i><span>${t}</span></div>`).join("");
-    const st=c.stats; $("stStats").innerHTML=c.ok?`<div class="stlen">Camino más corto: <b>${st.len}</b> pasos</div><div class="stdiff"><span>${["Fácil","Medio","Difícil"][st.diff-1]}</span>${[1,2,3].map(k=>starIco(k<=st.diff,"#3A4C85")).join("")}</div>`+(st.tags.length?`<div class="sttags">${st.tags.map(t=>`<span>${t}</span>`).join("")}</div>`:""):"";
+    const st=c.stats; $("stStats").innerHTML=st.len?`<div class="stlen">Camino más corto: <b>${st.len}</b> pasos</div>`+(ST.energy&&st.minEn?`<div class="stlen">Con energía alcanza con: <b>${st.minEn}</b> pasos</div>`:"")+
+      (c.ok?`<div class="stdiff"><span>${["Fácil","Medio","Difícil"][st.diff-1]}</span>${[1,2,3].map(k=>starIco(k<=st.diff,"#2A2F5A")).join("")}</div>`:"")+(st.tags.length?`<div class="sttags">${st.tags.map(t=>`<span>${t}</span>`).join("")}</div>`:""):"";
     $("stPlay").disabled=!c.ok;
-    $("stNote").innerHTML=L&&L.done?`${ICO.star()}<span>¡Ya lo resolviste con <b>${L.blocks}</b> ${PY_ED?"líneas":"bloques"}! ¿Se puede con menos?</span>`:c.ok?"Probalo: tenés que llegar a la estrella vos mismo.":"Cuando el chequeo esté completo podés probarlo."; }
+    $("stNote").innerHTML=L&&L.done?`${ICO.star()}<span>¡Ya lo resolviste con <b>${L.blocks}</b> ${unitOf()}! ¿Se puede con menos?</span>`:c.ok?"Probalo: tenés que llegar a la estrella vos mismo.":"Cuando el chequeo esté completo podés probarlo.";
+    stCfgDraw(st); stHead(); stHud(rows); }
+  /* opciones del nivel: con qué se resuelve, límite de bloques (solo secuencia) y pasos de GENI (energía) */
+  function stCfgDraw(st){ const c=stCfg(), ev=c.mode==="ev", u=unitOf();
+    const sw=(k,on)=>`<button class="stsw2" role="switch" aria-checked="${on}" data-tog="${k}" aria-label="${k==="max"?"Límite de "+u:"Pasos de GENI"}"><i></i></button>`;
+    const step=(k,v)=>`<div class="ststep"><button data-dec="${k}" aria-label="Menos">−</button><b>${v}</b><button data-inc="${k}" aria-label="Más">+</button></div>`;
+    let h=`<h4 class="stlabel">Se resuelve con</h4>`;
+    h+=PY_ED?`<div class="stfixed">${ICO.code()}<span><b>Código en Python</b><small>escribiendo el programa</small></span></div>`
+      :`<div class="stmode">`+[["seq",ICO.blocks(),"Secuencia","con bloques"],["ev",ICO.key(),"Eventos","apretando teclas"]].map(([k,ic,t,sub])=>
+        `<button data-mode="${k}" aria-pressed="${c.mode===k}">${ic}<b>${t}</b><small>${sub}</small></button>`).join("")+`</div>`;
+    if(!ev) h+=`<div class="stopt${ST.max?" on":""}"><div class="stopth"><span>Límite de ${u}</span>${sw("max",!!ST.max)}</div>`+
+      (ST.max?step("max",ST.max)+`<p>Hay que ganar con <b>${ST.max}</b> ${u} o menos${PY_ED?"":" (contando «al tocar»)"}. Con repetir se ahorran.</p>`:`<p>Sin límite: se gana con cualquier cantidad de ${u}.</p>`)+`</div>`;
+    else h+=`<div class="stopt"><p>Se juega con los eventos de tu robot: tocás Ir y lo movés con las teclas. Configurá las teclas en «Mi robot».</p></div>`;
+    h+=`<div class="stopt en${ST.energy?" on":""}"><div class="stopth"><span>${ICO.bat()}Pasos de GENI</span>${sw("energy",!!ST.energy)}</div>`+
+      (ST.energy?step("energy",ST.energy)+(st&&st.minEn?`<button class="stmin" data-min="1"${st.minEn===ST.energy?" disabled":""}>Usar el mínimo: ${st.minEn}</button>`:"")+
+        `<p>Cada acción gasta 1 paso. Las baterías son <b class="vio">violetas</b>: cada una vuelve a llenar los pasos.</p>`
+      :`<p>Sin límite de pasos. Si lo activás, las baterías se vuelven violetas y recargan a GENI.</p>`)+`</div>`;
+    $("stCfg").innerHTML=h; }
+  /* cabecera del tablero: nombre y lo que eligió el autor */
+  function stHead(){ const L=SAVE.studio[ST.i];
+    $("stHead").innerHTML=`<span class="sthn">Nivel ${ST.i+1}</span><b>${escH(ST.name)}</b>${stBadges(stCfg())}`+(L&&L.done?`<span class="sthdone">${starIco(true)}Ganado</span>`:""); }
+  /* barra de abajo del tablero: herramienta, tamaño, piezas, baterías y colores usados, celda bajo el mouse y atajos */
+  function stHud(rows){ const s=(rows||stRows()).join(""), pieces=[...s].filter(ch=>ch!==".").length, cap=[...s].filter(ch=>"BXVYAM".includes(ch)).length, n=ST.grid.length;
+    const hv=ST.hover?`fila ${ST.hover[0]+1} · col ${ST.hover[1]+1}`:"—";
+    $("stHud").innerHTML=`<span><i>Herramienta</i><b>${stName(ST.tool)}</b></span><span><i>Tamaño</i><b>${n}×${n}</b></span><span><i>Piezas</i><b>${pieces}</b></span>`+
+      `<span class="${cap>=ST_CAP?"full":""}"><i>Baterías y colores</i><b>${cap} / ${ST_CAP}</b></span><span><i>Celda</i><b>${hv}</b></span><span class="stkeys"><kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer · <kbd>Ctrl</kbd>+<kbd>Y</kbd> rehacer</span>`; }
   /* celda sola: no se redibuja todo el tablero mientras se pinta */
   function stCell(r,c){ const el=$("stBoard").querySelector(`.cell[data-r="${r}"][data-c="${c}"]`), ch=ST.grid[r][c]; if(!el) return;
     el.className="cell"+((r+c)%2?" alt":"")+cellKind(ch)+" stpop"; el.innerHTML=cellInner(ch,false); setTimeout(()=>el.classList.remove("stpop"),260); }
@@ -2820,16 +2933,35 @@ export function boot(hidden?: Record<string, unknown>) {
   $("stBoard").addEventListener("pointerdown",e=>{ if(!ST||e.button!==0) return; const el=stAt(e); if(!el) return; e.preventDefault();
     try{ $("stBoard").setPointerCapture(e.pointerId); }catch(x){}
     ST.stroke={erase:null,changed:false,warned:false}; ST.snap=ST.grid.map(r=>r.slice()); stHit(el); });
-  $("stBoard").addEventListener("pointermove",e=>{ if(!ST||!ST.stroke) return; const el=stAt(e); if(el) stHit(el); });
+  $("stBoard").addEventListener("pointermove",e=>{ if(!ST) return; const el=stAt(e);
+    const hv=el?[+el.dataset.r,+el.dataset.c]:null; if(String(hv)!==String(ST.hover)){ ST.hover=hv; stHud(); }
+    if(ST.stroke&&el) stHit(el); });
+  $("stBoard").addEventListener("pointerleave",()=>{ if(ST&&ST.hover&&!ST.stroke){ ST.hover=null; stHud(); } });
   ["pointerup","pointercancel","lostpointercapture"].forEach(t=>$("stBoard").addEventListener(t,stEnd));
-  $("stUndo").onclick=()=>{ if(ST&&ST.undo.length){ const cur=ST.grid.map(r=>r.slice()); ST.redo.push(cur); ST.grid=ST.undo.pop(); stSave(); SND.pick(); stDraw(); } };
-  $("stRedo").onclick=()=>{ if(ST&&ST.redo.length){ const cur=ST.grid.map(r=>r.slice()); ST.undo.push(cur); ST.grid=ST.redo.pop(); stSave(); SND.pick(); stDraw(); } };
+  function stUndo(){ if(ST&&ST.undo.length){ const cur=ST.grid.map(r=>r.slice()); ST.redo.push(cur); ST.grid=ST.undo.pop(); stSave(); SND.pick(); stDraw(); } }
+  function stRedo(){ if(ST&&ST.redo.length){ const cur=ST.grid.map(r=>r.slice()); ST.undo.push(cur); ST.grid=ST.redo.pop(); stSave(); SND.pick(); stDraw(); } }
+  $("stUndo").onclick=stUndo; $("stRedo").onclick=stRedo;
+  /* atajos del estudio: Ctrl+Z deshace, Ctrl+Y (o Ctrl+Mayús+Z) rehace; no mientras se escribe el nombre */
+  addEventListener("keydown",e=>{ if(SCREEN!=="studio"||!ST||!(e.ctrlKey||e.metaKey)||$("modal")) return; const t=e.target; if(t&&t.closest&&t.closest("input,textarea")) return;
+    const k=e.key.toLowerCase(); if(k==="z"&&!e.shiftKey){ e.preventDefault(); stUndo(); } else if(k==="y"||(k==="z"&&e.shiftKey)){ e.preventDefault(); stRedo(); } });
   $("stClear").onclick=()=>{ if(!ST) return; ST.undo.push(ST.grid.map(r=>r.slice())); ST.redo=[]; ST.grid=stBlank(ST.grid.length); stSave(); SND.trash&&SND.trash(); stDraw(); };
+  /* marco: llena de cajas las celdas vacías del borde (no pisa nada de lo que ya está) */
+  $("stFrame").onclick=()=>{ if(!ST) return; const n=ST.grid.length, g=ST.grid.map(r=>r.slice()); let ch=false;
+    g.forEach((row,r)=>row.forEach((v,c)=>{ if(v==="."&&(r===0||c===0||r===n-1||c===n-1)){ row[c]="#"; ch=true; } }));
+    if(!ch) return SND.nope(); ST.undo.push(ST.grid.map(r=>r.slice())); ST.redo=[]; ST.grid=g; stSave(); SND.add(); stDraw(); };
   $("stSize").onclick=e=>{ const b=e.target.closest("button"); if(!b||!ST) return; const s=+b.dataset.s, old=ST.grid;
     ST.grid=stBlank(s).map((row,r)=>row.map((v,c)=>(old[r]&&old[r][c])||v)); ST.undo=[]; ST.redo=[]; stSave(); SND.pick(); stDraw(); };
   $("stPal").onclick=e=>{ const b=e.target.closest(".sttool"); if(!b||!ST) return; ST.tool=b.dataset.t; SND.pick();
-    document.querySelectorAll("#stPal .sttool").forEach(x=>x.setAttribute("aria-pressed",x===b)); };
-  $("stName").oninput=()=>{ if(!ST) return; ST.name=$("stName").value.trim().slice(0,24)||`Mi nivel ${ST.i+1}`; if(SAVE.studio[ST.i]){ SAVE.studio[ST.i].name=ST.name; persist(); stSlots(); } };
+    document.querySelectorAll("#stPal .sttool").forEach(x=>x.setAttribute("aria-pressed",x===b)); stHud(); };
+  $("stName").oninput=()=>{ if(!ST) return; ST.name=$("stName").value.trim().slice(0,24)||`Mi nivel ${ST.i+1}`; if(SAVE.studio[ST.i]){ SAVE.studio[ST.i].name=ST.name; persist(); stSlots(); } stHead(); };
+  /* opciones: se guardan enseguida si el nivel ya existe (si no, al pintar la primera pieza) */
+  function stSet(fn){ fn(); if(SAVE.studio[ST.i]) stSave(); SND.pick(); stPalDraw(); stSlots(); stRefresh(); }
+  $("stCfg").onclick=e=>{ if(!ST) return; const t=e.target.closest("button"); if(!t) return; const len=()=>stCheck(stRows()).stats;
+    if(t.dataset.mode) return stSet(()=>{ ST.mode=t.dataset.mode; });
+    if(t.dataset.tog==="max") return stSet(()=>{ ST.max=ST.max?0:Math.max(2,Math.min(60,(len().len||8)+1)); });
+    if(t.dataset.tog==="energy") return stSet(()=>{ if(ST.energy){ ST.energy=0; return; } ST.energy=1; const st=len(); ST.energy=st.minEn||st.len||10; });
+    if(t.dataset.min) return stSet(()=>{ const st=len(); if(st.minEn) ST.energy=st.minEn; });
+    const k=t.dataset.inc||t.dataset.dec; if(k){ const d=t.dataset.inc?1:-1, lo=k==="max"?2:1; stSet(()=>{ ST[k]=Math.max(lo,Math.min(99,ST[k]+d)); }); } };
   /* casilleros de arriba: elegir, crear (el primero vacío) y borrar con doble toque */
   $("stSlots").onclick=e=>{
     const x=e.target.closest("[data-del]");
@@ -2838,15 +2970,20 @@ export function boot(hidden?: Record<string, unknown>) {
       SAVE.studio.splice(i,1); persist(); SND.trash&&SND.trash(); return stLoad(Math.min(ST.i>i?ST.i-1:ST.i,SAVE.studio.length)); }
     const s=e.target.closest(".stslot"); if(!s) return; const i=+s.dataset.i;
     if(i>SAVE.studio.length) return; SND.pick(); stLoad(i); };
-  /* probar: el mapa se juega con todos los bloques de la edición; al ganar, el nivel recibe el sello (studioWin) */
-  $("stPlay").onclick=()=>{ if(!ST) return; const rows=stRows(); if(!studioCheck(rows).ok) return SND.nope(); stSave();
-    const id="studio-"+(ST.i+1), map={id,studio:ST.i+1,cls:0,title:ST.name,rows,tools:stTools(),py:PY_ED};
-    if(ST_PLAYED[id]!==rows.join("|")){ ST_PLAYED[id]=rows.join("|"); PROGS[id]=[]; delete FUNCS[id]; delete NAMES[id]; delete PYCODE[id]; } /* mapa nuevo: programa vacío */
+  /* probar: el mapa se juega como lo eligió el autor. Secuencia: todos los bloques de la edición (o código en Python) con su límite de bloques;
+     eventos: los eventos del robot con todos sus lugares. Con energía, cada acción gasta un paso. Al ganar, el nivel recibe el sello (studioWin) */
+  $("stPlay").onclick=()=>{ if(!ST) return; const rows=stRows(); if(!stCheck(rows).ok) return SND.nope(); stSave();
+    const c=stCfg(), ev=c.mode==="ev", id="studio-"+(ST.i+1), sig=stSig(rows,c);
+    const map={id,studio:ST.i+1,cls:0,title:ST.name,rows,tools:ev?"k":stTools(),py:PY_ED&&!ev,energy:c.energy||0,max:c.max||0};
+    if(ev) Object.assign(map,{ev:true,evmax:EVR.max,acts:evActs(),maxAct:400});
+    if(ST_PLAYED[id]!==sig){ ST_PLAYED[id]=sig; delete PROGS[id]; delete FUNCS[id]; delete NAMES[id]; delete PYCODE[id]; } /* mapa u opciones nuevas: programa vacío */
     startPlay(map); };
   function studioWin(){
-    const L=SAVE.studio[G.map.studio-1], count=G.py?pyLines(G.code):used();
+    const L=SAVE.studio[G.map.studio-1], count=G.py?pyLines(G.code):G.ev?evStarCount():used(), u=G.py?"líneas":"bloques";
+    /* en código el límite de líneas se mira al llegar (los bloques no dejan pasarse) */
+    if(G.py&&G.map.max&&count>G.map.max){ SND.fail(); return say("warn",ICO.code("#3776AB"),"¡Llegó, pero con muchas líneas!",`Usaste <b>${count}</b> y tu límite es <b>${G.map.max}</b> · ¿Se puede con repetir?`); }
     if(L){ L.done=true; L.blocks=L.blocks?Math.min(L.blocks,count):count; persist(); }
-    say("ok",ICO.star(),"¡Tu nivel se puede ganar!",`Lo resolviste con <b>${count}</b> ${G.py?"líneas":"bloques"} · ¿Se puede con menos?`,`<button class="nextbtn" data-stback="1">Volver al estudio${ICO.next()}</button>`);
+    say("ok",ICO.star(),"¡Tu nivel se puede ganar!",`Lo resolviste con <b>${count}</b> ${u}${G.map.energy?` y ${G.map.energy} pasos de energía`:""} · ¿Se puede con menos?`,`<button class="nextbtn" data-stback="1">Volver al estudio${ICO.next()}</button>`);
     celebrate(0); }
 
 
