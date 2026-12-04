@@ -113,10 +113,15 @@ export function boot(hidden?: Record<string, unknown>) {
   /* robots secretos: no se compran, se ganan. Los desafíos cuentan solo si se jugaron (mira el mejor tiempo, así los códigos de clase no los regalan) */
   const all3=ms=>ms.every(m=>(SAVE.stars[m.id]||0)>=maxStars(m));
   const chPlayed3=ch=>{ const b=SAVE.best[ch.id]; return b!=null&&timeStars(ch,b)>=3; };
+  const evParts=()=>(WORLDS.find(W=>W.theme==="ev")||{parts:[]}).parts||[], evMs=()=>{ const ps=evParts(); return MISSIONS.filter(m=>ps.includes(m.part)); };
   const SECRETS={
     /* (si la edición no tiene Repetir, como la de Python, no se regala: hace falta al menos un nivel) */
     mega:{hint:"sacá 3 estrellas en todos los niveles de Repetir y Repetir avanzado, y en el Desafío de repetir",ok:()=>{ const ms=MISSIONS.filter(m=>!m.py&&(m.part===4||m.part===4.5)); return ms.length>0&&all3(ms)&&CHALLENGES.filter(c=>c.part===4).every(chPlayed3); }},
-    dios:{hint:"sacá 3 estrellas en todos los niveles y todos los desafíos del juego",ok:()=>all3(MISSIONS)&&CHALLENGES.every(chPlayed3)},
+    /* DIOS BOT: terminar todo el mundo Eventos (todos sus niveles, también los avanzados, y sus desafíos).
+       Python no tiene niveles de eventos: ahí sigue siendo 3 estrellas en todo el juego */
+    dios:{get hint(){ return evMs().length?"terminá todo el mundo Eventos: todos sus niveles (también los avanzados) y sus desafíos":"sacá 3 estrellas en todos los niveles y todos los desafíos del juego"; },
+      ok:()=>{ const ms=evMs(); if(!ms.length) return all3(MISSIONS)&&CHALLENGES.every(chPlayed3);
+        const ps=evParts(); return ms.every(m=>SAVE.stars[m.id])&&CHALLENGES.filter(c=>ps.includes(c.part)).every(c=>SAVE.stars[c.id]); }},
     /* ULTRA BOT: superar «El color dice el camino» (parte 8.5; en Python es la 4.7). Chicos no la tiene: no se regala */
     ultra:{hint:"superá «El color dice el camino», en los niveles avanzados de Condicionales",ok:()=>{ const p=ED.kind==="python"?4.7:8.5, ms=MISSIONS.filter(m=>m.part===p); return ms.length>0&&ms.every(m=>SAVE.stars[m.id]); }}};
   function secretOk(s){ return !s.secret||PROFE||freeNow()||SECRETS[s.secret].ok(); }
