@@ -65,10 +65,12 @@ export function studioMinEnergy(rows,len){ const key=rows.join("|"); if(MIN_EN.h
 /* bloques de acción y su letra en las soluciones */
 export const ACTS={paint:"p",dance:"b",flip:"t",spin:"g",hop:"h",penon:"n",penoff:"f"};
 /* ===== Trucos (Combos avanzados, parte 11.7) =====
-   Un truco es una secuencia de flechas que arma cada alumno (SAVE.robot.tricks = {t:"du", g:"lr", h:"ud"}). Las flechas hacen sus eventos de
-   siempre (GENI se mueve); si se aprietan rápido (TRICK_GAP entre una y otra) y terminan en la secuencia, al final GENI hace el truco en la
-   celda donde quedó. Con map.tricks cada truco va en su color: voltereta (t) en la amarilla, giro (g) en la azul, salto (h) en la marrón */
-export const TRICK_CELL={t:"Y",g:"A",h:"M"}, TRICK_GAP=900, TRICK_MIN=2, TRICK_MAX=4, TRICK_KEYS="udlr";
+   Un truco es una secuencia de flechas que arma cada alumno (SAVE.robot.tricks = {t:"du", g:"lr", h:"ud"}). Solo en los niveles con trucos:
+   una flecha con la que puede empezar un truco espera (hasta TRICK_GAP) antes de mover a GENI. Si las siguientes llegan a tiempo y completan
+   la secuencia, GENI hace SOLO el truco, en la celda donde estaba (no se mueve); si se acaba el tiempo o la flecha no sigue ningún truco, hace
+   los movimientos que esperaban, en orden (trickStep). Cada truco va en su color: voltereta (t) en la amarilla, giro (g) en la azul, salto (h)
+   en la marrón */
+export const TRICK_CELL={t:"Y",g:"A",h:"M"}, TRICK_GAP=500, TRICK_MIN=2, TRICK_MAX=4, TRICK_KEYS="udlr";
 /* «t:du g:lr» → {t:"du", g:"lr"} */
 export function parseTricks(s){ const o={}; (s||"").trim().split(/\s+/).filter(Boolean).forEach(x=>{ const [a,q]=x.split(":"); o[a]=q; }); return o; }
 /* qué tiene mal la secuencia del truco a (entre los trucos de only): "" si está bien */
@@ -79,8 +81,14 @@ export function trickIssue(seqs,a,only="tgh"){ const q=(seqs&&seqs[a])||"";
   return ""; }
 /* los trucos que andan (de los que pide el nivel): {letra: secuencia} */
 export function trickReady(seqs,only="tgh"){ const o={}; for(const a of only) if(!trickIssue(seqs,a,only)) o[a]=seqs[a]; return o; }
-/* el truco que termina justo con lo apretado (buf), o null */
-export function trickMatch(ready,buf){ for(const a in ready) if(buf.endsWith(ready[a])) return a; return null; }
+/* llega la flecha key con hold = las flechas que esperan. Devuelve ops (en orden: {k} = hacer el evento de esa flecha, {trick} = hacer el
+   truco) y el nuevo hold (lo que sigue esperando porque todavía puede ser el principio de un truco) */
+export function trickStep(ready,hold,key){ let pend=hold.concat(key); const ops=[], seqs=Object.values(ready);
+  while(pend.length){ const s=pend.join(""), a=Object.keys(ready).find(x=>ready[x]===s);
+    if(a) return {ops:ops.concat({trick:a,keys:s}),hold:[]};
+    if(seqs.some(q=>q.length>s.length&&q.startsWith(s))) return {ops,hold:pend};
+    ops.push({k:pend[0]}); pend=pend.slice(1); }
+  return {ops,hold:[]}; }
 /* pinta la celda (r,c) si se puede (la estrella no se pinta). Pintar algo que no es rojo cuenta como «wrong», salvo en llegar pintando */
 export function paintCell(map,S,r,c){ const key=r+","+c, ch=map.rows[r][c];
   if(ch==="E"||S.pnt.includes(key)) return S;
@@ -295,16 +303,25 @@ export function evBody(prog,key){ return prog.filter(b=>b.t==="on"&&b.key===key)
 /* aprieta las teclas en orden: gana al llegar a la estrella con todo hecho. Chocar o pintar mal no mueve al robot y corta la pila de ese
    evento (como en pantalla). acts = acciones hechas (cada una cuenta aunque choque). Con map.energy, sin energía devuelve «tired»; con
    map.presses, apretar de más devuelve «nopress» */
-/* trucos (map.tricks): tricks = {letra: secuencia} que andan. En keys, lo que va entre [ ] se aprieta rápido (arma el truco); afuera, de a una */
-export function simulateKeys(map,prog,keys,tricks=null){ let S=startState(map), acts=0, presses=0, fast=false, buf="";
+/* trucos (map.tricks): tricks = {letra: secuencia} que andan. En keys, lo que va entre [ ] se aprieta rápido (puede armar un truco); afuera,
+   de a una (entre una y otra se acaba el tiempo: lo que esperaba se mueve). Las flechas que esperan (hold) cuentan el toque al apretarse */
+export function simulateKeys(map,prog,keys,tricks=null){ let S=startState(map), acts=0, presses=0, fast=false, hold=[];
   const tk=tricks&&Object.keys(tricks).length?tricks:null, inTk=k=>!!tk&&Object.values(tk).some(q=>q.includes(k));
   const step=res=>{ acts++; if(res.k==="win") return {...res,acts,presses}; S=drain(map,S,res); if(tired(map,S)) return {k:"tired",S,acts}; return null; };
-  for(const key of keys){ if(key==="["||key==="]"){ fast=key==="["; buf=""; continue; }
-    const evs=prog.filter(b=>b.t==="on"&&b.key===key&&b.body.length); if(!evs.length&&!inTk(key)){ buf=""; continue; }
+  const evsOf=key=>prog.filter(b=>b.t==="on"&&b.key===key&&b.body.length);
+  const runKey=key=>{ for(const ev of evsOf(key)) for(const a of ev.body.slice(0,map.acts||1)){ const res=a.t==="move"?tryMove(map,S,a.dir):tryAct(map,S,ACTS[a.t]);
+      const out=step(res); if(out) return out; if(res.k!=="ok") break; } return null; };
+  const flush=()=>{ const h=hold; hold=[]; for(const k of h){ const out=runKey(k); if(out) return out; } return null; };
+  for(const key of keys){
+    if(key==="["||key==="]"){ const out=flush(); if(out) return out; fast=key==="["; continue; } /* antes y después de una tanda rápida se acaba el tiempo */
+    if(!fast||!TRICK_KEYS.includes(key)){ const out=flush(); if(out) return out; } /* de a una (o una tecla que no es flecha): lo que esperaba se mueve */
+    const arrow=!!tk&&TRICK_KEYS.includes(key);
+    if(!evsOf(key).length&&!(arrow&&inTk(key))) continue;
     if(map.presses&&presses>=map.presses) return {k:"nopress",S,acts}; presses++;
-    for(const ev of evs) for(const a of ev.body.slice(0,map.acts||1)){ const res=a.t==="move"?tryMove(map,S,a.dir):tryAct(map,S,ACTS[a.t]);
-      const out=step(res); if(out) return out; if(res.k!=="ok") break; }
-    if(tk){ buf=fast?buf+key:key; const a=trickMatch(tk,buf); if(a){ buf=""; const out=step(tryAct(map,S,a)); if(out) return out; } } }
+    if(!arrow){ const out=runKey(key); if(out) return out; continue; }
+    const r=trickStep(tk,hold,key); hold=r.hold;
+    for(const o of r.ops){ const out=o.trick?step(tryAct(map,S,o.trick)):runKey(o.k); if(out) return out; } }
+  { const out=flush(); if(out) return out; }
   return {k:"end",S,acts}; }
 /* energía: ¿alcanza con ir siempre a la batería más cercana (y al final a la estrella)? En los niveles ajustados no tiene que alcanzar:
    hay que pensar el orden */
@@ -351,15 +368,16 @@ export function selfTest(){
   function evCheck(m){ const sol=parseEv(m.sol), path=shortest(m,startState(m)), cnt=countBlocks(sol)+1, kk=sol.map(b=>b.key), A=m.acts||1;
     /* sin play: una tecla por cada acción del camino más corto (solo si cada acción tiene su evento de una sola acción) */
     const play=m.play!=null?[...m.play]:path?path.map(([,,a])=>{ const x=sol.find(b=>b.body.length===1&&(b.body[0].t==="move"?b.body[0].dir===a:ACTS[b.body[0].t]===a)); return x&&x.key; }):[];
-    /* trucos: tr = las secuencias de la solución (válidas), play con [ ] donde se aprieta rápido, opt = acciones de la solución (los trucos
-       mueven a GENI de más). Sin trucos la misma play no gana, y con los trucos cambiados de color tampoco */
-    const TR=m.tricks?parseTricks(m.tr):null, keys=play.filter(k=>k!=="["&&k!=="]"), opt=m.tricks?m.opt:path&&path.length;
+    /* trucos: tr = las secuencias de la solución (válidas), play con [ ] donde se aprieta rápido. El truco no mueve a GENI: la solución es el
+       camino más corto (el truco es 1 acción). Una flecha del truco puede no tener evento. Sin trucos la misma play no gana, y con los trucos
+       cambiados de color tampoco */
+    const TR=m.tricks?parseTricks(m.tr):null, keys=play.filter(k=>k!=="["&&k!=="]"), opt=path&&path.length;
     const okTr=!m.tricks||([...m.tricks].every(a=>!trickIssue(TR,a,m.tricks))&&Object.keys(TR).every(a=>m.tricks.includes(a))&&sol.every(b=>b.body.every(x=>x.t==="move"||x.t==="paint"||x.t==="dance")));
-    const okKeys=new Set(kk).size===kk.length&&sol.every(b=>b.body.length>=1&&b.body.length<=A)&&sol.length<=m.evmax&&keys.every(k=>k&&kk.includes(k))&&okTr;
+    const okKeys=new Set(kk).size===kk.length&&sol.every(b=>b.body.length>=1&&b.body.length<=A)&&sol.length<=m.evmax&&keys.every(k=>k&&(kk.includes(k)||(!!TR&&Object.values(TR).some(q=>q.includes(k)))))&&okTr;
     const sim=okKeys?simulateKeys(m,sol,play,TR):{k:"-"};
     const best=sim.k==="win"&&!!path&&starsAdv(m,{count:cnt,rep:false,acts:sim.acts,opt})===3;
     let okNeed=true; if(m.tricks&&okKeys){ const ls=Object.keys(TR), sw={}; ls.forEach((a,i)=>sw[a]=TR[ls[(i+1)%ls.length]]);
-      okNeed=simulateKeys(m,sol,play,null).k!=="win"&&(ls.length<2||simulateKeys(m,sol,play,sw).k!=="win")&&m.opt>=path.length; }
+      okNeed=simulateKeys(m,sol,play,null).k!=="win"&&(ls.length<2||simulateKeys(m,sol,play,sw).k!=="win"); }
     /* margin: cuántas acciones sobran sobre la menor energía con la que se puede ganar. Con margen 0 o 1, ir a la batería más cercana no alcanza */
     const okMg=m.margin==null||(!shortest({...m,energy:m.energy-m.margin-1},{...startState(m),en:m.energy-m.margin-1})&&(m.margin>1||!greedyWins(m)));
     const okEn=!m.energy||(!!path&&countB(m.rows)>0&&path.length>m.energy&&okMg);
@@ -413,7 +431,11 @@ export function selfTest(){
     const iss=!!trickIssue({t:"du",g:"du"},"g")&&!!trickIssue({t:"du",g:"dud"},"g")&&!!trickIssue({t:"d"},"t")&&!trickIssue({t:"du",g:"ud"},"g")&&Object.keys(trickReady({t:"du",g:"du",h:"lr"})).join("")==="h";
     const ev=[{t:"on",key:"r",body:[{t:"move",dir:"r"}]},{t:"on",key:"l",body:[{t:"move",dir:"l"}]}], cm={rows:["RY.E"],strict:true,tricks:"t"};
     const fastW=simulateKeys(cm,ev,[..."r[lr]rr"],{t:"lr"}).k==="win", slowL=simulateKeys(cm,ev,[..."rlrrr"],{t:"lr"}).k!=="win";
-    res.push({id:"trucos",title:"Trucos: cada uno en su color y solo con la secuencia rápida",ok:cells&&iss&&fastW&&slowL,info:`colores:${cells?"ok":"✖"} secuencias:${iss?"ok":"✖"} rápido gana:${fastW?"ok":"✖"} de a una no:${slowL?"ok":"✖"}`}); }
+    /* el truco rápido no mueve a GENI; la flecha que esperaba sola, sí (al acabarse el tiempo); y si la siguiente no sigue el truco, primero
+       se mueve la que esperaba */
+    const st=simulateKeys(cm,ev,[..."r[lr]"],{t:"lr"}), sl=simulateKeys(cm,ev,[..."r[l]"],{t:"lr"}), br=simulateKeys({...cm,rows:["R..E"]},ev,[..."[rr]"],{t:"rl"});
+    const still=st.S.c===1&&st.S.flp.length===1&&st.acts===2&&sl.S.c===0&&br.k==="end"&&br.S.c===2&&br.acts===2;
+    res.push({id:"trucos",title:"Trucos: cada uno en su color, solo con la secuencia rápida y sin mover a GENI",ok:cells&&iss&&fastW&&slowL&&still,info:`colores:${cells?"ok":"✖"} secuencias:${iss?"ok":"✖"} rápido gana:${fastW?"ok":"✖"} de a una no:${slowL?"ok":"✖"} sin moverse:${still?"ok":"✖"}`}); }
   /* con 2 estrellas en todo lo anterior de la parte alcanza para abrir cada grupo */
   PARTS.forEach(p=>{ let before=0; GROUPS.filter(g=>g.part===p.id).forEach(g=>{ const ok=g.need<=before*2; res.push({id:g.id,title:"Grupo "+g.title,ok,info:`pide ${g.need}, máx ${before*3}`}); before+=MISSIONS.filter(m=>m.grp===g.id).length; }); });
   /* Python: errores en español con línea, bucle infinito que explota, def después de la llamada y la 3.ª estrella por líneas */

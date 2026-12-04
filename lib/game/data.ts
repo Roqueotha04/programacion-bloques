@@ -335,8 +335,8 @@ const EV_GROUPS=[
  {id:"EG",part:11.5,cls:2,tools:"kpb",strict:true,acts:2,evmax:6,title:"De a dos",sub:"cada tecla hace hasta 2 acciones y los toques se cuentan",need:0,c:"#F97316",l:"#FFE4CC"},
  {id:"EH",part:11.5,cls:2,tools:"kpb",strict:true,acts:3,evmax:6,title:"De a tres",sub:"hasta 3 acciones por tecla",need:8,c:"#DC2626",l:"#FFD9D9"},
  /* Combos avanzados (trucos): tricks = los trucos que pide el grupo (t voltereta/amarilla, g giro/azul, h salto/marrón). Cada alumno arma la
-    secuencia de cada truco en «Mi robot». En los niveles: tr = secuencias de la solución, play con [ ] = lo que se aprieta rápido,
-    opt = acciones de la solución (para la 3.ª estrella) */
+    secuencia de cada truco en «Mi robot». En los niveles: tr = secuencias de la solución y play con [ ] = lo que se aprieta rápido (el truco
+    no mueve a GENI: la solución es el camino más corto). Una flecha que puede empezar un truco espera un momento antes de mover (TRICK_GAP) */
  {id:"TK",part:11.7,cls:2,tools:"k",strict:true,tricks:"t",evmax:4,title:"La voltereta",sub:"varias flechas rápido: ¡voltereta en la amarilla!",need:0,c:"#EAB308",l:"#FEF6C7"},
  {id:"TL",part:11.7,cls:2,tools:"k",strict:true,tricks:"gh",evmax:4,title:"Giro y salto",sub:"el giro va en la azul y el salto en la marrón",need:4,c:"#3B82F0",l:"#DCE9FF"},
  {id:"TM",part:11.7,cls:2,tools:"k",strict:true,tricks:"tgh",evmax:4,title:"Cada color, su truco",sub:"los tres trucos en el mismo mapa",need:8,c:"#A0673A",l:"#F3E4D6"}];
@@ -417,21 +417,22 @@ MISSIONS.push(...[
   tip:["Combos y energía","Pocos toques y poca energía: pensá cada tecla antes de empezar"]},
  {id:"eh4",grp:"EH",title:"El combo con llave",energy:11,presses:7,play:"rrrlls",rows:["R..#######","##.k.#####","####..B###","#####K.###","#####.####","####.B####","####.#####","##EX.#####"],sol:"r:rrd l:ldd s:lpl",
   tip:["El desafío final","Llave, batería y combos: armá teclas que sirvan varias veces"]},
- {id:"tq1",grp:"TK",title:"Mi primera voltereta",rows:["R.Y.E","##.##"],sol:"u:u d:d r:r",tr:"t:du",play:"rr[du]rr",opt:7,
-  tip:["¡Trucos!","En «Mi robot» armá la voltereta con 2 flechas, por ejemplo ↓ ↑ · Parado en la amarilla, apretalas rápido: GENI baja, sube y ¡voltereta!"]},
- {id:"tq2",grp:"TK",title:"Volteretas en la escalera",rows:["R..###","##Y.##","###..#","####YE"],sol:"u:u d:d r:r",tr:"t:ud",play:"rrd[ud]rdrd[ud]r",opt:14,
-  tip:["Mirá el mapa","Abajo de las amarillas hay paredes: ¿para dónde podés ir y volver? Cambiá tu truco en «Mi robot»"]},
- {id:"tq3",grp:"TL",tricks:"g",title:"El giro azul",rows:["R.A.A.E"],sol:"l:l r:r",tr:"g:lr",play:"rr[lr]rr[lr]rr",opt:12,
-  tip:["Un truco nuevo: el giro","Va en las azules · Armalo en «Mi robot» con flechas que vuelvan a la misma celda"]},
- {id:"tq4",grp:"TL",tricks:"h",title:"Saltos marrones",rows:["R..##","#.M.#","##.M.","###.E"],sol:"d:d l:l r:r",tr:"h:rl",play:"rdr[rl]dr[rl]dr",opt:13,
-  tip:["El salto","Va en las marrones · Si las flechas son muy lentas, el truco no sale"]},
- {id:"tq5",grp:"TM",tricks:"tg",title:"Amarilla y azul",rows:["R.Y.#","##.A#","###.E"],sol:"u:u d:d l:l r:r",tr:"t:du g:lr",play:"rr[du]dr[lr]dr",opt:12,
+ {id:"tq1",grp:"TK",title:"Mi primera voltereta",rows:["R.Y.E"],sol:"r:r",tr:"t:du",play:"rr[du]rr",
+  tip:["¡Trucos!","En «Mi robot» armá la voltereta con 2 flechas, por ejemplo ↓ ↑ · Parado en la amarilla, apretalas rápido: GENI no camina, ¡hace la voltereta!"]},
+ {id:"tq2",grp:"TK",title:"La voltereta del rincón",rows:["R..Y","##.#","E..."],sol:"d:d l:l r:r",tr:"t:du",play:"rrr[du]lddll",
+  tip:["El truco no mueve a GENI","Aunque la amarilla esté en un rincón, la voltereta sale igual · Si apretás muy lento, GENI camina"]},
+ {id:"tq3",grp:"TL",tricks:"g",title:"El giro azul",rows:["R.A.A.E"],sol:"r:r",tr:"g:lr",play:"rr[lr]rr[lr]rr",
+  tip:["Un truco nuevo: el giro","Va en las azules · Armalo en «Mi robot» con flechas que no uses para caminar en este mapa"]},
+ {id:"tq4",grp:"TL",tricks:"h",title:"Saltos en las esquinas",rows:["R.M","#.#","M.E"],sol:"d:d l:l r:r",tr:"h:ud",play:"rr[ud]lddl[ud]rr",
+  tip:["El salto","Va en las marrones · Ojo: si una flecha empieza un truco, GENI espera un momento antes de caminar"]},
+ {id:"tq5",grp:"TM",tricks:"tg",title:"Amarilla y azul",rows:["R.Y.#","##.A#","###.E"],sol:"d:d r:r",tr:"t:du g:lr",play:"rr[du]dr[lr]dr",
   tip:["Dos trucos distintos","Cada color tiene su truco: no pueden tener las mismas flechas"]},
- {id:"tq6",grp:"TM",title:"Los tres colores",rows:["R.Y.A.","#....#","#.M..E"],sol:"u:u d:d l:l r:r",tr:"t:du g:lr h:ud",play:"rr[du]dd[ud]ruur[lr]ddr",opt:20,
+ {id:"tq6",grp:"TM",title:"Los tres colores",rows:["R.Y.A.","#....#","#.M..E"],sol:"d:d l:l r:r",tr:"t:du g:lr h:ud",play:"rr[du]rr[lr]dlld[ud]rrr",
   tip:["¡Los tres trucos!","Voltereta en la amarilla, giro en la azul y salto en la marrón"]},
- {id:"tq7",grp:"TM",title:"El pasillo de los trucos",rows:["R.Y.A.M.E","#.......#"],sol:"u:u d:d l:l r:r",tr:"t:du g:lr h:rl",play:"rr[du]rr[lr]rr[rl]rr",opt:17},
- {id:"tq8",grp:"TM",title:"Trucos con pocos toques",presses:18,rows:["R.Y..","...A.","M...E"],sol:"u:u d:d l:l r:r",tr:"t:du g:lr h:ud",play:"dd[ud]rrru[lr]ul[du]rrdd",opt:21,
-  tip:["Cada flecha cuenta","Los toques de los trucos también se cuentan: elegí bien el camino"]}
+ {id:"tq7",grp:"TM",title:"El pasillo de los trucos",rows:["R.Y.A.M.E"],sol:"r:r",tr:"t:du g:ud h:lr",play:"rr[du]rr[ud]rr[lr]rr",
+  tip:["Elegí bien las flechas","Si un truco empieza con → , cada vez que camines a la derecha GENI va a esperar: mejor usá otras"]},
+ {id:"tq8",grp:"TM",title:"Trucos con pocos toques",presses:16,rows:["R.Y..","...A.","M...E"],sol:"u:u d:d r:r",tr:"t:du g:lr h:ud",play:"dd[ud]urru[du]dr[lr]rd",
+  tip:["Cada flecha cuenta","Las flechas de los trucos también se cuentan: elegí bien el camino"]}
 ].map(m=>evLevel(m,EV_GROUPS)));
 /* desafíos de eventos (uno por parte; se agregan a CHALLENGES más abajo): el reloj corre también mientras se arman las teclas */
 const EV_CHALLENGES=[
