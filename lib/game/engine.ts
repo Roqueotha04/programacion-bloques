@@ -70,7 +70,7 @@ export const ACTS={paint:"p",dance:"b",flip:"t",spin:"g",hop:"h",penon:"n",penof
    la secuencia, GENI hace SOLO el truco, en la celda donde estaba (no se mueve); si se acaba el tiempo o la flecha no sigue ningún truco, hace
    los movimientos que esperaban, en orden (trickStep). Cada truco va en su color: voltereta (t) en la amarilla, giro (g) en la azul, salto (h)
    en la marrón */
-export const TRICK_CELL={t:"Y",g:"A",h:"M"}, TRICK_GAP=500, TRICK_MIN=2, TRICK_MAX=4, TRICK_KEYS="udlr";
+export const TRICK_CELL={t:"Y",g:"A",h:"M"}, TRICK_GAP=175, TRICK_MIN=2, TRICK_MAX=4, TRICK_KEYS="udlr";
 /* «t:du g:lr» → {t:"du", g:"lr"} */
 export function parseTricks(s){ const o={}; (s||"").trim().split(/\s+/).filter(Boolean).forEach(x=>{ const [a,q]=x.split(":"); o[a]=q; }); return o; }
 /* qué tiene mal la secuencia del truco a (entre los trucos de only): "" si está bien */
