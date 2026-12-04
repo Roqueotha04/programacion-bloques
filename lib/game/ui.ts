@@ -120,8 +120,8 @@ export function boot(hidden?: Record<string, unknown>) {
   const SKINS=[{id:"robi",name:"GENI",price:0},{id:"gato",name:"Gatobot",price:6},{id:"chica",name:"Chica bot",price:9},{id:"astro",name:"Astro",price:12},{id:"dino",name:"Dinobot",price:18},{id:"princesa",name:"Princess",price:21},{id:"lentes",name:"Lentes",price:24},{id:"rayo",name:"Rayo",price:30},{id:"messi",name:"Messi bot",price:30},{id:"caballero",name:"Caballero",price:36},{id:"valquiria",name:"Valquiria bot",price:39},{id:"rey",name:"Rey Robot",price:42},{id:"orejon",name:"Stitch",price:80},
     {id:"mega",name:"67 BOT",price:0,secret:"mega"},{id:"dios",name:"DIOS BOT",price:0,secret:"dios"},{id:"ultra",name:"ULTRA BOT",price:0,secret:"ultra"}].filter(s=>s.id!=="ultra"||ED.kind!=="chicos"); /* chicos no tiene «El color dice el camino» */
   if(!SKINS.some(s=>s.id===SAVE.skin)) SAVE.skin="robi"; /* (antes había una lista vieja que dejaba afuera los secretos y las chicas: al recargar volvían a GENI) */
-  /* promo: los robots secretos, gratis para todos hasta el 27/11/2026 a las 17:30 (hora de la compu). Después se vuelven a ganar */
-  const FREE_UNTIL=new Date(2026,10,27,17,30).getTime(), freeNow=()=>Date.now()<FREE_UNTIL;
+  /* promo: DIOS BOT gratis para todos hasta el 04/12/2026 a las 17:40 (hora de la compu), sin aviso. Después se vuelve a ganar */
+  const FREE_UNTIL=new Date(2026,11,4,17,40).getTime(), FREE_SKINS=["dios"], freeNow=s=>FREE_SKINS.includes(s.id)&&Date.now()<FREE_UNTIL;
   /* robots secretos: no se compran, se ganan. Los desafíos cuentan solo si se jugaron (mira el mejor tiempo, así los códigos de clase no los regalan) */
   const all3=ms=>ms.every(m=>(SAVE.stars[m.id]||0)>=maxStars(m));
   const chPlayed3=ch=>{ const b=SAVE.best[ch.id]; return b!=null&&timeStars(ch,b)>=3; };
@@ -136,8 +136,7 @@ export function boot(hidden?: Record<string, unknown>) {
         const ps=evParts(); return ms.every(m=>SAVE.stars[m.id])&&CHALLENGES.filter(c=>ps.includes(c.part)).every(c=>SAVE.stars[c.id]); }},
     /* ULTRA BOT: superar «El color dice el camino» (parte 8.5; en Python es la 4.7). Chicos no la tiene: no se regala */
     ultra:{hint:"superá «El color dice el camino», en los niveles avanzados de Condicionales",ok:()=>{ const p=ED.kind==="python"?4.7:8.5, ms=MISSIONS.filter(m=>m.part===p); return ms.length>0&&ms.every(m=>SAVE.stars[m.id]); }}};
-  function secretOk(s){ return !s.secret||PROFE||freeNow()||SECRETS[s.secret].ok(); }
-  const promoOnly=s=>!!s.secret&&!PROFE&&freeNow()&&!SECRETS[s.secret].ok();
+  function secretOk(s){ return !s.secret||PROFE||freeNow(s)||SECRETS[s.secret].ok(); }
   /* si terminó la promo y tenía puesto un secreto que no ganó, vuelve a GENI */
   function fixSkin(){ const s=SKINS.find(x=>x.id===SAVE.skin); if(!s||(s.secret&&!skinOwned(s))){ SAVE.skin="robi"; persist(); } }
   const skinOwned=s=>SAVE.owned.includes(s.id)||(!!s.secret&&secretOk(s));
@@ -2734,7 +2733,7 @@ export function boot(hidden?: Record<string, unknown>) {
     $("shopStars").innerHTML=starIco(true)+`Tenés <b>${w}</b> estrellas para gastar`;
     $("skins").innerHTML=SKINS.map((s,i)=>{ const own=skinOwned(s), on=SAVE.skin===s.id;
       if(!own&&s.secret) return `<button class="skin secret" data-s="${s.id}" style="--i:${i}"><svg class="prev" viewBox="-50 -50 100 100">${robotSVG({skin:s.id,face:"normal"})}</svg><b>Robot secreto</b><span class="tag">${ICO.lock("#22D3FF")}¿Cómo se gana?</span></button>`;
-      return `<button class="skin${on?" on":""}${!own&&w<s.price?" poor":""}" data-s="${s.id}" style="--i:${i}"><svg class="prev" viewBox="-50 -50 100 100" data-look="r">${robotSVG({skin:s.id})}</svg><b>${s.name}</b>${promoOnly(s)?`<span class="freetag">Gratis hasta las 17:30</span>`:""}${shopTag(on,own,s.id,s.price)}</button>`; }).join("");
+      return `<button class="skin${on?" on":""}${!own&&w<s.price?" poor":""}" data-s="${s.id}" style="--i:${i}"><svg class="prev" viewBox="-50 -50 100 100" data-look="r">${robotSVG({skin:s.id})}</svg><b>${s.name}</b>${shopTag(on,own,s.id,s.price)}</button>`; }).join("");
     $("faces").innerHTML=shopFaces().map((s,i)=>{ const own=faceOwned(s), on=SAVE.face===s.id;
       if(s.prize&&!own) return `<button class="skin secret" data-f="${s.id}" style="--i:${i}"><svg class="prev" viewBox="-50 -50 100 100" data-look="r">${robotSVG({skin:"robi",face:s.id})}</svg><b>${s.name}</b><span class="tag">${ICO.lock("#22D3FF")}¿Cómo se gana?</span></button>`;
       return `<button class="skin${on?" on":""}${!own&&w<s.price?" poor":""}" data-f="${s.id}" style="--i:${i}"><svg class="prev" viewBox="-50 -50 100 100" data-look="r">${robotSVG({skin:"robi",face:s.id})}</svg><b>${s.name}</b>${shopTag(on,own,s.id,s.price)}</button>`; }).join("");
