@@ -30,6 +30,8 @@ export function MenuScreen() {
       </section>
       {/* carrusel de mundos (lo arma renderWorlds en ui.ts) */}
       <div className="car" id="worlds" />
+      {/* franja del mundo de repaso, debajo del carrusel (la arma renderRepBand en ui.ts) */}
+      <div id="repband" />
       <div id="parts" />
       <div className="sec" id="sec3">
         <span className="sico" style={{ background: "#DDF6FF" }} id="ico3" />

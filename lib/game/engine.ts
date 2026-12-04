@@ -209,6 +209,7 @@ export function groupState(stars,codes=[]){
       if(!open) gate=miss;
       else if(P.code&&!codes.includes(P.id)){ open=false; needCode=P.id; } }
     else { gate=prev.gate; needCode=prev.needCode; prevLeft=prev.ms.length-prev.done; open=prev.open&&prevLeft===0&&earned>=g.need; }
+    if(PARTS.find(p=>p.id===g.part)?.review){ open=true; gate=null; needCode=null; prevLeft=0; } /* mundo de repaso: todo abierto */
     return prev={g,ms,done,open,prevLeft,prevTitle:prev&&prev.g.title,gate,needCode,earned}; });
 }
 /* notación de la solución: u d l r mover, p b t n f acciones (t = voltereta), «N(...)» repetir N veces, «?x(...)» si roja, «?v(...)» si verde,
@@ -368,5 +369,13 @@ export function selfTest(){
   /* «Tu mundo»: cada repaso tiene 6 niveles (5 en chicos) y no se repite ningún id de nivel */
   { const want=ED.kind==="chicos"?5:6, rp=[12,13].map(id=>MISSIONS.filter(m=>m.part===id).length), ids=MISSIONS.map(m=>m.id);
     res.push({id:"repaso",title:"Tu mundo: niveles de repaso",ok:rp.every(n=>n===want)&&new Set(ids).size===ids.length,info:`parte 12: ${rp[0]} · parte 13: ${rp[1]} (se esperan ${want}) · ids repetidos: ${ids.length-new Set(ids).size}`}); }
+  /* mundo de repaso: sus partes están abiertas sin ninguna estrella (todos los grupos), no tienen desafío y cada una tiene sus niveles
+     (de 5 a 8 por mundo; el experto, de 4 a 6) */
+  { const rp=PARTS.filter(p=>p.review), gs=groupState({}), cnt=p=>MISSIONS.filter(m=>m.part===p.id).length;
+    const shut=gs.filter(s=>rp.some(p=>p.id===s.g.part)&&!s.open), badN=rp.filter(p=>p.extra?cnt(p)<4||cnt(p)>6:cnt(p)<5||cnt(p)>8);
+    /* sus niveles de eventos se ganan con los lugares con que arranca el robot (el repaso está abierto aunque no se haya jugado Eventos) */
+    const bigEv=MISSIONS.filter(m=>m.ev&&rp.some(p=>p.id===m.part)&&parseEv(m.sol).length>EV_CAP0);
+    res.push({id:"repmundo",title:"Mundo de repaso: todo abierto",ok:rp.length>=2&&rp.some(p=>p.extra)&&!shut.length&&!badN.length&&!bigEv.length&&!CHALLENGES.some(c=>rp.some(p=>p.id===c.part))&&rp.every(p=>!p.after.length),
+      info:rp.map(p=>`parte ${p.id}: ${cnt(p)}`).join(" · ")+(shut.length?" ✖ cerrados: "+shut.map(s=>s.g.id).join(","):"")+(badN.length?" ✖ cantidad":"")+(bigEv.length?" ✖ eventos de más: "+bigEv.map(m=>m.id).join(","):"")}); }
   return res;
 }

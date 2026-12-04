@@ -615,6 +615,31 @@ canvas#conf{ position:fixed; inset:0; pointer-events:none; z-index:150; width:10
 .wslide[data-world="ev"] .wchip{ background:rgba(255,255,255,.16); color:#fff; }
 .wslide[data-world="ev"] .wnum{ color:#C4B5FD; }
 @media (max-width:520px){ .car{ gap:6px; } .carr{ width:36px; height:60px; border-radius:14px; } .carr svg{ width:16px; height:26px; } .wslide{ aspect-ratio:auto; } }
+/* mundo de repaso: una franja horizontal debajo del carrusel (no es un mundo del carrusel). Mapas en abanico, texto y «Repasar» */
+#repband{ display:flex; justify-content:center; margin-top:18px; }
+.repband{ --wc:#16A34A; --wl:#DCFCE7; width:min(100%,620px); display:flex; align-items:center; gap:18px; padding:14px 18px; text-align:left; color:var(--ink);
+  background:linear-gradient(100deg,var(--wl),#fff 70%); border:3px solid var(--wc); border-radius:24px; box-shadow:0 6px 0 color-mix(in srgb,var(--wc) 35%,transparent); transition:transform .15s; }
+.repband:hover{ transform:translateY(-2px); }
+.repband:active{ transform:translateY(4px); box-shadow:none; }
+.repband.no{ animation:shake .4s; }
+.rbart{ position:relative; flex:0 0 108px; height:84px; }
+.rbmap{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) translateX(calc(var(--k)*26px)) rotate(calc(var(--k)*9deg)); transition:transform .25s; }
+.rbmap .mini{ box-shadow:0 3px 8px rgba(13,48,73,.25); border:2px solid #fff; }
+.repband:hover .rbmap{ transform:translate(-50%,-50%) translateX(calc(var(--k)*34px)) rotate(calc(var(--k)*13deg)); }
+.rbtxt{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
+.rbtag{ display:inline-flex; align-items:center; gap:5px; background:var(--wc); color:#fff; font-size:12px; font-weight:700; padding:2px 10px 2px 6px; border-radius:999px; }
+.rbtag svg{ width:15px; height:15px; }
+.rbh{ font-size:24px; font-weight:800; line-height:1.1; }
+.rbsub{ color:var(--muted); font-size:14px; }
+.repband .wchips{ justify-content:flex-start; margin:2px 0 0; }
+.repband .wchip.xp{ display:inline-flex; align-items:center; gap:3px; background:#FFE0E6; border-color:#F7A1B3; }
+.repband .wchip.xp svg{ width:13px; height:13px; }
+.repband .wgo{ flex:0 0 auto; flex-direction:column; gap:4px; padding:8px 14px; border-radius:18px; }
+@media (max-width:520px){ .repband{ flex-wrap:wrap; justify-content:center; text-align:center; } .rbtxt{ align-items:center; } .repband .wchips{ justify-content:center; } .repband .wgo{ flex-direction:row; } }
+body[data-world="rep"] .wbanner{ background:linear-gradient(100deg,#16A34A,#0F7A37); }
+body[data-world="rep"] .top{ background:linear-gradient(100deg,#062B16,#0F5A2E 45%,#16A34A); }
+body[data-world="rep"] .sky{ filter:hue-rotate(-75deg); }
+body[data-world="rep"][data-scr="menu"]{ background-color:#ECFBF1; }
 
 .wbanner{ margin:26px 0 8px; padding:22px 26px; border-radius:26px; color:#fff; display:flex; flex-direction:column; gap:4px; box-shadow:0 10px 26px rgba(20,50,92,.22); }
 .wbanner h2{ font-size:clamp(26px,4vw,38px); }

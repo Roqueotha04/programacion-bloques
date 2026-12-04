@@ -76,6 +76,7 @@ export function boot(hidden?: Record<string, number[]>) {
   function worldWhy(w){ return `El mundo ${WORLDS.find(x=>x.id===w).title} todavía está bloqueado: ¡muy pronto!`; }
   let WORLD=null; /* mundo abierto en el menú: null = carrusel de mundos, número = página del mundo, "map" = mapa propio */
   let CAR=0; /* índice del mundo que se ve en el carrusel */
+  const CARW=()=>WORLDS.filter(W=>!W.review); /* el carrusel no muestra el mundo de repaso: ese va en su franja, debajo */
   function groupsNow(){ const gs=groupState(SAVE.stars,SAVE.codes);
     if(PROFE) gs.forEach(s=>s.open=true);
     else gs.forEach(s=>{ const w=worldOf(s.g.part); if(worldLocked(w)){ s.open=false; s.worldLock=w; } });
@@ -482,7 +483,7 @@ export function boot(hidden?: Record<string, number[]>) {
 
     const inCh=id==="game"&&!!(G&&G.map.ch), inSt=id==="game"&&!!(G&&G.map.studio);
   
-    const inW=id==="menu"&&!!WORLD; if(inW){ if(WW) setTop(WORLD,"Mundo "+WORLD+" · "+WW.title); else setTop(ICO.pencil(),"Mapa propio"); }
+    const inW=id==="menu"&&!!WORLD; if(inW){ if(WW&&WW.review) setTop(ICO.blocks(),WW.title); else if(WW) setTop(WORLD,"Mundo "+WORLD+" · "+WW.title); else setTop(ICO.pencil(),"Mapa propio"); }
     $("backBtn").classList.toggle("hidden",id==="menu"&&!WORLD); $("codeBtn").classList.toggle("hidden",id!=="menu"); $("logo").classList.toggle("hidden",id!=="menu"||inW);
   
     $("tTitle").classList.toggle("hidden",id==="menu"&&!inW); $("tStars").classList.toggle("hidden",id!=="game"||inCh||inSt); $("tTimer").classList.toggle("hidden",!inCh); }
@@ -529,7 +530,7 @@ export function boot(hidden?: Record<string, number[]>) {
           L.map((l,k)=>`<button class="card${l.done?" s3":""}" data-st="${k}" style="--i:${k+1};--gc:${P.c};--gl:${P.l}"><span class="num">${k+1}</span>${miniMap(l.rows)}<h3>${escH(l.name)}</h3>${l.done?`<div class="stars">${starIco(true)}</div>`:""}</button>`).join("")+`</div></section>`; }
       const sts=GS.filter(s=>s.g.part===P.id), ms=MISSIONS.filter(m=>m.part===P.id), got=ms.reduce((a,m)=>a+(SAVE.stars[m.id]||0),0);
       let o=`<section class="grp" style="--gc:${P.c};--gl:${P.l}"><div class="grph">`+
-        `<span class="gdot">${partIco(P)}</span><div><h3>Parte ${P.id} · ${P.title}</h3><span class="gsub">${P.sub}</span></div>`+(P.extra&&ms.length&&ms.every(m=>(SAVE.stars[m.id]||0)>=maxStars(m))?`<span class="plat">${starIco(true)}Platino</span>`:"")+
+        `<span class="gdot">${partIco(P)}</span><div><h3>${P.review?P.title:`Parte ${P.id} · ${P.title}`}</h3><span class="gsub">${P.sub}</span></div>`+(P.extra&&ms.length&&ms.every(m=>(SAVE.stars[m.id]||0)>=maxStars(m))?`<span class="plat">${starIco(true)}Platino</span>`:"")+
         (PROFE&&P.code?`<span class="profe">Código: ${P.code}</span>`:"")+(P.hidden?`<span class="profe poff">Oculta para alumnos</span>`:"")+
         `<span class="gprog">${starIco(true)} ${got} / ${ms.reduce((a,m)=>a+maxStars(m),0)}</span></div><div class="cards">`;
       for(const st of sts){
@@ -590,7 +591,7 @@ export function boot(hidden?: Record<string, number[]>) {
     if(SAVE.custom) c+=`<button class="card" data-id="custom" style="--i:${i}">${miniMap(SAVE.custom.rows)}<h3>Mi mapa</h3></button>`;
   
     $("cards3").innerHTML=c;
-    ["hero","worlds"].forEach(id=>$(id).classList.toggle("hidden",!!WORLD)); $("parts").classList.toggle("hidden",typeof WORLD!=="number");
+    ["hero","worlds","repband"].forEach(id=>$(id).classList.toggle("hidden",!!WORLD)); $("parts").classList.toggle("hidden",typeof WORLD!=="number");
     ["sec3","cards3"].forEach(id=>$(id).classList.toggle("hidden",WORLD!=="map"));
   
     celebrateNew();
@@ -603,8 +604,8 @@ export function boot(hidden?: Record<string, number[]>) {
     `<div class="evinv"><i></i><i></i><i></i><i></i></div></div><div class="evportal"></div></section>`;
   /* carrusel: un mundo por vez, con su número, su dibujo y flechas (o deslizar / flechas del teclado) */
   function renderWorlds(HW){
-    CAR=Math.max(0,Math.min(CAR,WORLDS.length-1));
-    const slides=WORLDS.map((W,k)=>{ const soon=worldSoon(W.id), locked=worldLocked(W.id), got=worldStars(W.id), max=worldMax(W.id),
+    CAR=Math.max(0,Math.min(CAR,CARW().length-1));
+    const slides=CARW().map((W,k)=>{ const soon=worldSoon(W.id), locked=worldLocked(W.id), got=worldStars(W.id), max=worldMax(W.id),
       names=worldParts(W.id).map(p=>`<span class="wchip">${p.title}</span>`).join(""), why=soon?"Próximamente":locked?worldWhy(W.id):"";
       return `<div class="wslide${locked?" locked":""}" data-world="${W.theme}" style="--wc:${W.c};--wl:${W.l}">`+
         `<span class="wnum">${W.id}</span><h2>${W.title}</h2><p>${W.sub}</p>`+
@@ -616,13 +617,25 @@ export function boot(hidden?: Record<string, number[]>) {
     $("worlds").innerHTML=`<button class="carr prev" id="carPrev" aria-label="Mundo anterior">${CHEV}</button>`+
       `<div class="carview"><div class="cartrack" id="carTrack">${slides}</div></div>`+
       `<button class="carr next" id="carNext" aria-label="Mundo siguiente">${CHEV}</button>`+
-      `<div class="cardots">${WORLDS.map((W,k)=>`<button class="cdot" data-k="${k}" aria-label="Mundo ${W.id}: ${W.title}"></button>`).join("")}</div>`;
+      `<div class="cardots">${CARW().map((W,k)=>`<button class="cdot" data-k="${k}" aria-label="Mundo ${W.id}: ${W.title}"></button>`).join("")}</div>`;
     carGo(CAR,true);
+    renderRepBand();
     if(typeof WORLD==="number"){ const W=WORLDS.find(w=>w.id===WORLD);
       $("parts").innerHTML=`<section class="wbanner"><h2>${W.title}</h2><span>${W.sub}</span></section>`+(HW[WORLD]||"")+(W.theme==="ev"?SOON_EV:""); }
   }
+  /* franja del mundo de repaso (WORLDS[].review), debajo del carrusel: no es un mundo más. Muestra un mapa de cada parte (en abanico),
+     una etiqueta por mundo que repasa y las estrellas. Todo abierto; si el profe ocultó todas sus partes, no se muestra */
+  function renderRepBand(){ const el=$("repband"), W=WORLDS.find(x=>x.review);
+    if(!W||worldLocked(W.id)){ el.innerHTML=""; return; }
+    const ps=worldParts(W.id), fan=ps.filter(P=>!P.extra).map(P=>MISSIONS.find(m=>m.part===P.id)).filter(Boolean).slice(0,3);
+    const chips=ps.map(P=>`<span class="wchip${P.extra?" xp":""}">${P.extra?ICO.star()+"Experto":escH(P.title.replace(/^Repaso de /,""))}</span>`).join("");
+    el.innerHTML=`<button class="repband" data-w="${W.id}" style="--wc:${W.c};--wl:${W.l}" aria-label="Entrar a ${W.title}">`+
+      `<span class="rbart" aria-hidden="true">${fan.map((m,k)=>`<span class="rbmap" style="--k:${k-(fan.length-1)/2}">${miniMap(m.rows,7)}</span>`).join("")}</span>`+
+      `<span class="rbtxt"><span class="rbtag">${ICO.unlock()}Todo abierto</span><span class="rbh">${W.title}</span><span class="rbsub">${W.sub}</span><span class="wchips">${chips}</span></span>`+
+      `<span class="wgo"><span class="wst">${starIco(true)} ${worldStars(W.id)} / ${worldMax(W.id)}</span><span>Repasar</span>${ICO.next()}</span></button>`;
+  }
   const CHEV=`<svg viewBox="0 0 40 64"><path d="M8 6 L33 32 L8 58" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  function carGo(k,quiet){ const n=WORLDS.length; k=Math.max(0,Math.min(n-1,k)); if(!quiet&&k!==CAR) SND.pick(); CAR=k;
+  function carGo(k,quiet){ const n=CARW().length; k=Math.max(0,Math.min(n-1,k)); if(!quiet&&k!==CAR) SND.pick(); CAR=k;
     const t=$("carTrack"); if(!t) return; t.style.setProperty("--k",k);
     t.querySelectorAll(".wslide").forEach((el,i)=>{ el.setAttribute("aria-hidden",String(i!==k)); el.querySelectorAll("button").forEach(b=>b.tabIndex=i===k?0:-1); });
     $("carPrev").classList.toggle("off",k===0); $("carNext").classList.toggle("off",k===n-1);
@@ -809,8 +822,8 @@ export function boot(hidden?: Record<string, number[]>) {
     if(e.target.closest("#carNext")) return carGo(CAR+1);
     const dot=e.target.closest(".cdot"); if(dot) return carGo(+dot.dataset.k);
     const wc=e.target.closest("[data-w]");
-    if(wc){ const w=+wc.dataset.w, k=WORLDS.findIndex(x=>x.id===w); if(k!==CAR) return carGo(k);
-      if(worldLocked(w)){ bumpEl(wc.closest(".wslide"),"no"); SND.nope(); return toast(ICO.lock("#FFC21A"),wc.dataset.why||worldWhy(w)); }
+    if(wc){ const w=+wc.dataset.w, k=CARW().findIndex(x=>x.id===w); if(k>=0&&k!==CAR) return carGo(k); /* (el de repaso no está en el carrusel) */
+      if(worldLocked(w)){ bumpEl(wc.closest(".wslide,.repband"),"no"); SND.nope(); return toast(ICO.lock("#FFC21A"),wc.dataset.why||worldWhy(w)); }
       WORLD=w; renderMenu(); return show("menu"); }
   
   
@@ -2294,7 +2307,7 @@ export function boot(hidden?: Record<string, number[]>) {
       /* se acaba de terminar la parte y falta su desafío: volver al menú e invitar a jugarlo */
       const ch=part&&!wasDone&&partDone(SAVE.stars,part)&&chOf(part), toCh=ch&&!SAVE.stars[ch.id];
       if(toCh) extra+=`<div class="unl">${ICO.clock()} ¡Se abrió el ${ch.title}!</div>`;
-      else if(idx>=0&&gs&&gs.open&&!(PARTS.find(P=>P.id===nxt.part)?.extra&&!PARTS.find(P=>P.id===part)?.extra)) extra+=`<button class="nextbtn" data-next="${nxt.id}">Siguiente${ICO.next()}</button>`;
+      else if(idx>=0&&gs&&gs.open&&worldOf(nxt.part)===worldOf(part)&&!(PARTS.find(P=>P.id===nxt.part)?.extra&&!PARTS.find(P=>P.id===part)?.extra)) extra+=`<button class="nextbtn" data-next="${nxt.id}">Siguiente${ICO.next()}</button>`;
       say("ok",ICO.star(),hasE(G.map)?"¡Llegó!":"¡Listo!",sub,extra);
       celebrate(gained);
       if(toCh) setTimeout(()=>{ if(SCREEN!=="game"||G.map!==map) return; stopRun(); renderMenu(); show("menu"); chModal(ch); },2800);
