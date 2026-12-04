@@ -1,6 +1,6 @@
 // @ts-nocheck
 /* Código extraído del juego original. No reescribir en React. */
-import { PARTS, GROUPS, MISSIONS, CHALLENGES, NORMAL_COUNT, ED, EV_CAP0, EV_CAP, EV_CAP_MAX } from "./data";
+import { PARTS, GROUPS, MISSIONS, CHALLENGES, NORMAL_COUNT, ED, EVR } from "./data";
 import { parsePy, pyWalk, pyLines, pyMissing } from "./python";
 
 export function timeStars(ch,sec){ return sec<=ch.t3?3:sec<=ch.t2?2:1; }
@@ -18,7 +18,11 @@ export function hasE(map){ return map.rows.some(r=>r.includes("E")); }
 /* celdas de colores («Si no»): amarilla, azul y marrón. Solo se miran: en cada una hay que dar una voltereta (bloque «voltereta», letra t) */
 export const MULTI="YAM";
 export function multiCells(rows){ return [...MULTI].flatMap(ch=>cellsOf(rows,ch)); }
-export function startState(map){ const R=find(map.rows,"R"); return {r:R[0],c:R[1],got:[],pnt:[],dan:[],flp:[],wrong:0,pen:false,starNoBat:false,keys:[],open:[]}; }
+export function startState(map){ const R=find(map.rows,"R"); return {r:R[0],c:R[1],got:[],pnt:[],dan:[],flp:[],wrong:0,pen:false,starNoBat:false,keys:[],open:[],en:map.energy||0}; }
+/* energía (niveles de eventos con map.energy): cada acción gasta 1, también chocar o equivocarse; juntar una batería nueva la llena.
+   drain: estado después de una acción (before = estado anterior, res = resultado de tryMove/tryAct). tired: se quedó sin energía */
+export function drain(map,before,res){ const S=res.S||before; return map.energy?{...S,en:res.bat?map.energy:before.en-1}:S; }
+export function tired(map,S){ return !!map.energy&&S.en<=0; }
 /* ===== Portales y llaves (inicio) =====
    Portales: «O» (azul) y «U» (naranja), cada letra va en 2 celdas. Pisar un portal lleva a GENI al otro del mismo color
    (al salir no vuelve a entrar: hay que salir y volver a pisarlo). Llaves: «k» (dorada) abre «K», «j» (rosa) abre «J», «c» (celeste) abre «C».
@@ -124,7 +128,9 @@ export function shortest(map,S){
     if(i>=0) return t|1<<i; return ch==="E"||S.pnt.includes(k)?t:-1; };
   /* llaves (k: bit 1, j: bit 2, c: bit 4) y portales: pisar un portal deja al robot en el otro */
   const KB={k:1,j:2,c:4}, k0=(S.keys||[]).reduce((a,x)=>a|KB[x],0);
-  const start={r:S.r,c:S.c,b:b0,t:t0,w:S.pen?1:0,k:k0,prev:null}, seen=new Set([`${S.r},${S.c},${b0},${t0},${start.w},${k0}`]); let q=[start];
+  /* con energía (map.energy) se guarda por estado la mayor energía con la que se llegó: llegar otra vez con más energía vale la pena */
+  const EN=map.energy||0, en0=EN?(S.en??EN):0;
+  const start={r:S.r,c:S.c,b:b0,t:t0,w:S.pen?1:0,k:k0,e:en0,prev:null}, seen=new Map([[`${S.r},${S.c},${b0},${t0},${S.pen?1:0},${k0}`,en0]]); let q=[start];
   while(q.length){ const nq=[];
     for(const s of q){ const next=[];
       for(const d of "udlr"){
@@ -138,9 +144,10 @@ export function shortest(map,S){
         else { const t=ink(s.t,s.r,s.c); if(t>=0) next.push({...s,t,w:1,a:"n"}); } }
       else { const ti=tg.findIndex(([k])=>k===s.r+","+s.c);
         if(ti>=0&&!(s.t>>ti&1)) next.push({r:s.r,c:s.c,b:s.b,t:s.t|1<<ti,w:0,k:s.k,a:tg[ti][1]}); }
-      for(const x of next){ const node={...x,prev:s};
+      for(const x of next){ const e=!EN?0:x.b!==s.b?EN:s.e-1, node={...x,e,prev:s};
         if(x.b===fullB&&x.t===fullT&&(!E||(DIRS[x.a]&&rows[x.r][x.c]==="E"))){ const path=[]; for(let y=node;y.prev;y=y.prev) path.unshift([y.r,y.c,y.a]); return path; }
-        const k=`${x.r},${x.c},${x.b},${x.t},${x.w},${x.k}`; if(!seen.has(k)){ seen.add(k); nq.push(node); } } }
+        if(EN&&e<=0) continue; /* sin energía: por ahí no se sigue */
+        const k=`${x.r},${x.c},${x.b},${x.t},${x.w},${x.k}`; if(!seen.has(k)||seen.get(k)<e){ seen.set(k,e); nq.push(node); } } }
     q=nq; }
   return null;
 }
@@ -250,17 +257,31 @@ export function stripIf(list){ return list.flatMap(b=>b.t==="if"||b.t==="else"?s
    pila de acciones (hasta EVMAX). Se ponen donde se quiera en el espacio de trabajo, uno por tecla. No corren solos: tras Ir el alumno aprieta
    teclas (u d l r flechas, s espacio) y cada una hace TODA la pila de su evento, en orden. map.keys: teclas que ofrece el nivel.
    sol de un nivel: «r:r u:ur s:p» = tecla:acciones (una letra por acción: u d l r p b); play: teclas que ganan con esa sol (una letra por tecla) */
-export const EVMAX=1; /* cada evento hace UNA acción */
+export const EVMAX=3; /* tope de acciones por evento; cada nivel usa map.acts (1 si no dice nada; 2 o 3 en los combos) */
 export function parseEv(s){ return s.trim().split(/\s+/).filter(Boolean).map(x=>{ const [key,as]=x.split(":");
   return {t:"on",key,body:[...as].map(a=>{ const act=Object.keys(ACTS).find(k=>ACTS[k]===a); return act?{t:act}:{t:"move",dir:a}; })}; }); }
 /* acciones que hace una tecla (todos los eventos con esa tecla, en orden) */
 export function evBody(prog,key){ return prog.filter(b=>b.t==="on"&&b.key===key).flatMap(b=>b.body); }
-/* aprieta las teclas en orden: gana al llegar a la estrella con todo hecho. Chocar o pintar mal no mueve al robot (como en pantalla).
-   acts = acciones hechas (cada una cuenta aunque choque) */
-export function simulateKeys(map,prog,keys){ let S=startState(map), acts=0;
-  for(const key of keys) for(const a of evBody(prog,key)){ const res=a.t==="move"?tryMove(map,S,a.dir):tryAct(map,S,ACTS[a.t]); acts++;
-    if(res.k==="win") return {...res,acts}; if(res.k==="ok") S=res.S; }
+/* aprieta las teclas en orden: gana al llegar a la estrella con todo hecho. Chocar o pintar mal no mueve al robot y corta la pila de ese
+   evento (como en pantalla). acts = acciones hechas (cada una cuenta aunque choque). Con map.energy, sin energía devuelve «tired»; con
+   map.presses, apretar de más devuelve «nopress» */
+export function simulateKeys(map,prog,keys){ let S=startState(map), acts=0, presses=0;
+  for(const key of keys){ const evs=prog.filter(b=>b.t==="on"&&b.key===key&&b.body.length); if(!evs.length) continue;
+    if(map.presses&&presses>=map.presses) return {k:"nopress",S,acts}; presses++;
+    for(const ev of evs) for(const a of ev.body.slice(0,map.acts||1)){ const res=a.t==="move"?tryMove(map,S,a.dir):tryAct(map,S,ACTS[a.t]); acts++;
+      if(res.k==="win") return {...res,acts,presses}; S=drain(map,S,res); if(tired(map,S)) return {k:"tired",S,acts}; if(res.k!=="ok") break; } }
   return {k:"end",S,acts}; }
+/* energía: ¿alcanza con ir siempre a la batería más cercana (y al final a la estrella)? En los niveles ajustados no tiene que alcanzar:
+   hay que pensar el orden */
+export function greedyWins(map){ let S=startState(map);
+  for(let leg=0;leg<20;leg++){ const key=x=>`${x.r},${x.c},${x.got.length},${x.pnt.length},${x.dan.length},${(x.keys||[]).join("")}`, seen=new Set([key(S)]); let q=[S], found=null;
+    for(let d=1;q.length&&!found;d++){ const nq=[];
+      for(const s of q){ for(const a of "udlrpb"){ const res=DIRS[a]?tryMove(map,s,a):tryAct(map,s,a); if(res.k==="crash"||res.k==="bad") continue;
+          if(res.k==="win"||res.bat){ found={res,d}; break; } const k=key(res.S); if(!seen.has(k)){ seen.add(k); nq.push(res.S); } }
+        if(found) break; }
+      q=nq; }
+    if(!found||found.d>S.en) return false; if(found.res.k==="win") return true; S={...found.res.S,en:map.energy}; }
+  return false; }
 /* ===== Eventos (fin) ===== */
 /* ===== Mundos (inicio) ===== */
 /* un mapa puede traer worlds:[rows0,rows1,...] (rows = worlds[0]) y pool (más mundos de los que se muestran, show por intento) */
@@ -289,16 +310,21 @@ function worldsCheck(m){ const ws=worldsOf(m), a=ws[0], info=[]; let ok=ws.lengt
 export function selfTest(){
   const res=[...MISSIONS,...CHALLENGES.flatMap(c=>c.levels)].map(m=>m.ev?evCheck(m):m.py?pyCheck(m):blockCheck(m));
   /* Eventos: la sol (tecla:acciones) gana apretando las teclas de `play` sin desperdiciar acciones (tantas como el camino más corto), cabe en el
-     máximo, es justo la meta de bloques (3 estrellas: «al tocar» + cada evento + cada acción), usa solo las teclas del nivel (una vez cada una),
-     hasta EVMAX acciones por evento, y `play` solo aprieta teclas que tienen evento */
-  function evCheck(m){ const sol=parseEv(m.sol), path=shortest(m,startState(m)), cnt=countBlocks(sol)+1, kk=sol.map(b=>b.key);
+     máximo, es justo la meta de bloques (3 estrellas: «al tocar» + cada evento + cada acción), no repite teclas, entra en los lugares (evmax) y en
+     las acciones por evento (acts). Con energy hay que recargar (el camino es más largo que la energía); con presses (combos) la sol entra en
+     los toques y con menos acciones por evento no alcanzaría */
+  function evCheck(m){ const sol=parseEv(m.sol), path=shortest(m,startState(m)), cnt=countBlocks(sol)+1, kk=sol.map(b=>b.key), A=m.acts||1;
     /* sin play: una tecla por cada acción del camino más corto (solo si cada acción tiene su evento de una sola acción) */
     const play=m.play!=null?[...m.play]:path?path.map(([,,a])=>{ const x=sol.find(b=>b.body.length===1&&(b.body[0].t==="move"?b.body[0].dir===a:ACTS[b.body[0].t]===a)); return x&&x.key; }):[];
-    const okKeys=kk.every(k=>m.free||m.keys.includes(k))&&new Set(kk).size===kk.length&&sol.every(b=>b.body.length>=1&&b.body.length<=EVMAX)&&(!m.free||sol.length<=(m.evmax||4))&&play.every(k=>k&&kk.includes(k));
+    const okKeys=new Set(kk).size===kk.length&&sol.every(b=>b.body.length>=1&&b.body.length<=A)&&sol.length<=m.evmax&&play.every(k=>k&&kk.includes(k));
     const sim=okKeys?simulateKeys(m,sol,play):{k:"-"};
     const best=sim.k==="win"&&!!path&&starsAdv(m,{count:cnt,rep:false,acts:sim.acts,opt:path.length})===3;
-    const ok=hasE(m)&&!!path&&sim.k==="win"&&sim.acts===path.length&&sim.acts<=(m.maxAct||MAXACT)&&cnt===m.goal&&cnt<=m.max&&best&&okKeys&&m.tools.includes("k");
-    return {id:m.id,title:m.title,ok,info:`sim:${sim.k} acciones:${sim.acts??"-"} bfs:${path?path.length:"-"} bloques:${cnt}/${m.max} meta:${m.goal}${okKeys?"":" ✖ teclas/acciones"}`}; }
+    /* margin: cuántas acciones sobran sobre la menor energía con la que se puede ganar. Con margen 0 o 1, ir a la batería más cercana no alcanza */
+    const okMg=m.margin==null||(!shortest({...m,energy:m.energy-m.margin-1},{...startState(m),en:m.energy-m.margin-1})&&(m.margin>1||!greedyWins(m)));
+    const okEn=!m.energy||(!!path&&countB(m.rows)>0&&path.length>m.energy&&okMg);
+    const okPr=!m.presses||(A>1&&play.length<=m.presses&&!!path&&path.length>m.presses*(A-1));
+    const ok=hasE(m)&&!!path&&sim.k==="win"&&sim.acts===path.length&&sim.acts<=(m.maxAct||MAXACT)&&cnt===m.goal&&cnt<=m.max&&best&&okKeys&&okEn&&okPr&&m.tools.includes("k");
+    return {id:m.id,title:m.title,ok,info:`sim:${sim.k} acciones:${sim.acts??"-"} bfs:${path?path.length:"-"} bloques:${cnt}/${m.max}${m.energy?" energía:"+m.energy:""}${m.presses?` toques:${play.length}/${m.presses}`:""}${okKeys?"":" ✖ teclas/acciones"}${m.margin!=null?" margen:"+m.margin:""}${okEn?"":" ✖ la energía no obliga a recargar o el margen no es el que dice"}${okPr?"":" ✖ no obliga a combinar"}`}; }
   function blockCheck(m){ const {prog:sol,funcs:fn}=parseSolF(m.sol), sim=m.worlds?simulateAll(m,sol,undefined,fn):simulate(m,sol,fn), path=shortest(m,startState(m)), cnt=countProgram(sol,fn)+1, used=m.cls===3?hasCall(sol):hasRepeat(sol);
     const opt=optFor(m,path), lim=limitFor(m,opt), run=maxRun(sol), cond=m.tools.includes("i");
     /* todos los niveles terminan en la estrella: se gana al llegar con todo hecho */
@@ -331,10 +357,14 @@ export function selfTest(){
   const adv0=MISSIONS.find(m=>m.adv);
   if(adv0){ const p=shortest(adv0,startState(adv0)), flat=p&&p.map(([,,x])=>{ const k=Object.keys(ACTS).find(q=>ACTS[q]===x); return k?{t:k}:{t:"move",dir:x}; }), r=flat&&simulate(adv0,flat,{});
     res.push({id:"norec",title:"Ganar sin recursión no cuenta",ok:!!r&&r.k==="win"&&r.rec===false,info:"sim:"+(r?r.k:"-")+" rec:"+(r&&r.rec)}); }
-  /* robot de eventos: cada nivel de eventos tiene que poder resolverse con los lugares que el robot ya ganó al llegar a él */
-  if(ED.kind==="normal"){ const evs=MISSIONS.filter(m=>m.ev), bad=evs.filter((m,i)=>{ let cap=EV_CAP0; evs.slice(0,i).forEach(x=>{ const g=EV_CAP.find(([id])=>id===x.id); if(g) cap=Math.max(cap,g[1]); });
-      return parseEv(m.sol).length>Math.min(cap,m.evmax||cap); });
-    res.push({id:"evcap",title:"Robot de eventos: lugares suficientes en cada nivel",ok:!bad.length&&EV_CAP.every(([id,n])=>MISSIONS.some(m=>m.id===id)&&n<=EV_CAP_MAX),info:bad.length?"no alcanzan los lugares en: "+bad.map(m=>m.id).join(", "):`${evs.length} niveles, de ${EV_CAP0} a ${EV_CAP_MAX} lugares`}); }
+  /* robot de eventos: los lugares (evmax) y las acciones por evento (acts) que pide cada nivel (también los de los desafíos) ya se ganaron
+     al llegar a él */
+  if(ED.kind!=="python"){ let cap=EVR.cap0, acts=1, n=0; const bad=[], used=new Set();
+    const need=m=>{ n++; if(m.evmax>cap||(m.acts||1)>acts) bad.push(m.id); };
+    const gain=id=>{ const c=EVR.cap.find(x=>x[0]===id), a=EVR.acts.find(x=>x[0]===id); if(c){ cap=Math.max(cap,c[1]); used.add(id); } if(a){ acts=Math.max(acts,a[1]); used.add(id); } };
+    PARTS.forEach(p=>{ MISSIONS.filter(m=>m.ev&&m.part===p.id).forEach(m=>{ need(m); gain(m.id); }); const ch=chOf(p.id); if(ch&&ch.levels[0].ev){ ch.levels.forEach(need); gain(ch.id); } });
+    const ids=[...EVR.cap,...EVR.acts].every(x=>used.has(x[0]));
+    res.push({id:"evcap",title:"Robot de eventos: lugares y acciones suficientes en cada nivel",ok:!bad.length&&ids&&cap<=EVR.max&&acts<=EVMAX,info:bad.length?"no alcanzan en: "+bad.join(", "):`${n} niveles · de ${EVR.cap0} a ${cap} lugares · hasta ${acts} acciones${ids?"":" ✖ ids de desbloqueo que no existen"}`}); }
   /* con 2 estrellas en todo lo anterior de la parte alcanza para abrir cada grupo */
   PARTS.forEach(p=>{ let before=0; GROUPS.filter(g=>g.part===p.id).forEach(g=>{ const ok=g.need<=before*2; res.push({id:g.id,title:"Grupo "+g.title,ok,info:`pide ${g.need}, máx ${before*3}`}); before+=MISSIONS.filter(m=>m.grp===g.id).length; }); });
   /* Python: errores en español con línea, bucle infinito que explota, def después de la llamada y la 3.ª estrella por líneas */
@@ -373,8 +403,8 @@ export function selfTest(){
      (de 5 a 8 por mundo; el experto, de 4 a 6) */
   { const rp=PARTS.filter(p=>p.review), gs=groupState({}), cnt=p=>MISSIONS.filter(m=>m.part===p.id).length;
     const shut=gs.filter(s=>rp.some(p=>p.id===s.g.part)&&!s.open), badN=rp.filter(p=>p.extra?cnt(p)<4||cnt(p)>6:cnt(p)<5||cnt(p)>8);
-    /* sus niveles de eventos se ganan con los lugares con que arranca el robot (el repaso está abierto aunque no se haya jugado Eventos) */
-    const bigEv=MISSIONS.filter(m=>m.ev&&rp.some(p=>p.id===m.part)&&parseEv(m.sol).length>EV_CAP0);
+    /* sus niveles de eventos se ganan con los lugares con que arranca el robot y una acción por evento (el repaso está abierto aunque no se haya jugado Eventos) */
+    const bigEv=MISSIONS.filter(m=>m.ev&&rp.some(p=>p.id===m.part)&&(parseEv(m.sol).length>EVR.cap0||(m.acts||1)>1));
     res.push({id:"repmundo",title:"Mundo de repaso: todo abierto",ok:rp.length>=2&&rp.some(p=>p.extra)&&!shut.length&&!badN.length&&!bigEv.length&&!CHALLENGES.some(c=>rp.some(p=>p.id===c.part))&&rp.every(p=>!p.after.length),
       info:rp.map(p=>`parte ${p.id}: ${cnt(p)}`).join(" · ")+(shut.length?" ✖ cerrados: "+shut.map(s=>s.g.id).join(","):"")+(badN.length?" ✖ cantidad":"")+(bigEv.length?" ✖ eventos de más: "+bigEv.map(m=>m.id).join(","):"")}); }
   return res;

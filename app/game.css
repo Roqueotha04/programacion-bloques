@@ -1054,6 +1054,47 @@ body[data-scr="rbench"]{ background-color:#1E1445; background-image:radial-gradi
 .rbm-act .karw,.rbm-act svg{ width:18px; height:18px; }
 .rbm-empty{ margin:0; text-align:center; color:#7A5400; font-weight:700; }
 
+/* eventos: acciones en fila (combos), energía, toques y GENI cansado */
+.aseq{ display:flex; flex-wrap:wrap; gap:8px; }
+.aseq .abtn{ min-width:0; padding:0 14px; }
+.aseq .abtn.add{ padding:0 16px; font-size:22px; }
+.abtn.extra,.evm-act.extra,.rbm-act.extra{ filter:grayscale(1); opacity:.5; }
+.pwb.del{ background:var(--red); box-shadow:0 3px 0 rgba(120,20,30,.5); }
+.evm-acts{ display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
+.rbm-chip{ flex-wrap:wrap; }
+.chip.energy .ebar{ display:inline-block; width:110px; height:12px; border-radius:999px; background:#E3ECF2; overflow:hidden; }
+.chip.energy .ebar i{ display:block; height:100%; border-radius:999px; background:#1EC48C; transition:width .25s; }
+.chip.energy.low{ background:#FFE3E5; color:#B4232C; animation:kask 1.1s ease-in-out infinite; }
+.chip.energy.low .ebar i{ background:#FF5A62; }
+#keypad .presses{ align-self:center; display:inline-flex; align-items:center; gap:8px; padding:8px 8px 8px 14px; border-radius:999px; background:#FFF3C4; color:#4A3300; font-weight:700; font-size:15px; }
+#keypad .presses b{ min-width:34px; height:34px; display:grid; place-items:center; border-radius:999px; background:#4A3300; color:#FFE9A8; font-size:19px; }
+#keypad .presses.low b{ background:var(--red); color:#fff; }
+.robot.tired .bob{ animation:tired 1s ease-in forwards; filter:saturate(.45); }
+.robot .zz{ position:absolute; right:-6%; top:-18%; pointer-events:none; z-index:5; }
+.robot .zz i{ position:absolute; font-style:normal; font-weight:800; color:#5B6CF0; text-shadow:0 0 4px #fff; opacity:0; animation:zz 1.8s ease-out infinite; }
+.robot .zz i:nth-child(1){ font-size:22px; animation-delay:.6s; }
+.robot .zz i:nth-child(2){ font-size:17px; animation-delay:1.1s; }
+.robot .zz i:nth-child(3){ font-size:13px; animation-delay:1.6s; }
+@keyframes tired{ 0%{ transform:none; } 25%{ transform:translateY(4%) rotate(-7deg); } 50%{ transform:translateY(2%) rotate(6deg); } 100%{ transform:translateY(16%) rotate(-12deg) scale(1.06,.82); } }
+@keyframes zz{ 0%{ opacity:0; transform:translate(0,0); } 30%{ opacity:1; } 100%{ opacity:0; transform:translate(22px,-34px); } }
+@media (prefers-reduced-motion:reduce){ .robot.tired .bob{ animation:none; transform:translateY(12%) rotate(-10deg); } .robot .zz i{ animation:none; opacity:1; position:static; } .chip.energy.low{ animation:none; } }
+
+/* aviso grande: el robot ganó lugares o acciones */
+.mbox.unbox{ width:min(560px,100%); max-height:calc(100vh - 32px); overflow:auto; border:5px solid #FFC83D; box-shadow:0 0 0 8px rgba(255,200,61,.3),0 24px 60px rgba(13,48,73,.45); }
+.mbox.unbox .mico{ width:104px; height:104px; background:#FFF3C4; animation:unbot 1.2s ease-in-out infinite; }
+.mbox.unbox .mico svg{ width:74px; height:74px; }
+.mbox.unbox h2{ font-size:30px; color:#6D3FE0; }
+.mbox.unbox p{ font-size:19px; }
+.mbox.unbox .mbtn:disabled{ opacity:.35; cursor:default; }
+.unslots,.unseq{ display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:10px; margin:20px 0 14px; }
+.uns{ position:relative; width:48px; height:48px; display:grid; place-items:center; border-radius:14px; background:#E6DFFF; color:#6D4BD0; font-style:normal; font-weight:800; font-size:22px; }
+.uns.new{ width:60px; height:60px; font-size:30px; background:linear-gradient(180deg,#FFD861,#FFC21A); color:#4A3300; animation:unpop .6s cubic-bezier(.3,1.8,.5,1) calc(.4s + var(--i)*.35s) backwards,unglow 1.1s ease-in-out 1.4s infinite; }
+.uns.new small{ position:absolute; bottom:-9px; padding:1px 7px; border-radius:999px; background:#FF5A62; color:#fff; font-size:11px; white-space:nowrap; }
+@keyframes unpop{ from{ transform:scale(0) rotate(-40deg); opacity:0; } }
+@keyframes unglow{ 50%{ box-shadow:0 0 0 7px rgba(255,194,26,.35),0 0 22px #FFC21A; } }
+@keyframes unbot{ 50%{ transform:translateY(-8px) rotate(5deg); } }
+@media (prefers-reduced-motion:reduce){ .mbox.unbox .mico,.uns.new{ animation:none; } }
+
 /* ---------- Tu mundo: estudio de niveles ---------- */
 .wslide[data-world="studio"]{ background:radial-gradient(ellipse at 50% 70%,#2B3F78 0 25%,#14204A 85%); border-color:#FFC21A; color:#fff; border-radius:22px; }
 .wslide[data-world="studio"] p{ color:#CBD7FF; }
