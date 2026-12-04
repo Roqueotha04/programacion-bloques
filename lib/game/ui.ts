@@ -106,7 +106,7 @@ export function boot(hidden?: Record<string, unknown>) {
   const BODIES={gris:["#E4EBF3","Gris"],blanco:["#FFFFFF","Blanco"],cel:["#D7F0FF","Celeste"],ver:["#D8F8EC","Verde"],nar:["#FFE8CC","Naranja"],ros:["#FFD9EC","Rosa"],vio:["#E6DEFF","Violeta"],ama:["#FFF3C4","Amarillo"]};
   const ACCENTS={marino:["#14325C","#C5D9F0","Marino"],cel:["#2FB0F0","#BDE8FF","Celeste"],ver:["#1EC48C","#BFF3DF","Verde"],nar:["#FF9A2E","#FFDDB8","Naranja"],ros:["#FF6FB5","#FFD0E6","Rosa"],vio:["#8B6CF0","#DCD2FF","Violeta"],ama:["#F5B800","#FFEBA6","Amarillo"]};
   const SKINS=[{id:"robi",name:"GENI",price:0},{id:"gato",name:"Gatobot",price:6},{id:"chica",name:"Chica bot",price:9},{id:"astro",name:"Astro",price:12},{id:"dino",name:"Dinobot",price:18},{id:"princesa",name:"Princess",price:21},{id:"lentes",name:"Lentes",price:24},{id:"rayo",name:"Rayo",price:30},{id:"messi",name:"Messi bot",price:30},{id:"caballero",name:"Caballero",price:36},{id:"valquiria",name:"Valquiria bot",price:39},{id:"rey",name:"Rey Robot",price:42},
-    {id:"mega",name:"67 BOT",price:0,secret:"mega"},{id:"dios",name:"DIOS BOT",price:0,secret:"dios"}];
+    {id:"mega",name:"67 BOT",price:0,secret:"mega"},{id:"dios",name:"DIOS BOT",price:0,secret:"dios"},{id:"ultra",name:"ULTRA BOT",price:0,secret:"ultra"}].filter(s=>s.id!=="ultra"||ED.kind!=="chicos"); /* chicos no tiene «El color dice el camino» */
   if(!SKINS.some(s=>s.id===SAVE.skin)) SAVE.skin="robi"; /* (antes había una lista vieja que dejaba afuera los secretos y las chicas: al recargar volvían a GENI) */
   /* promo: los robots secretos, gratis para todos hasta el 27/11/2026 a las 17:30 (hora de la compu). Después se vuelven a ganar */
   const FREE_UNTIL=new Date(2026,10,27,17,30).getTime(), freeNow=()=>Date.now()<FREE_UNTIL;
@@ -116,7 +116,9 @@ export function boot(hidden?: Record<string, unknown>) {
   const SECRETS={
     /* (si la edición no tiene Repetir, como la de Python, no se regala: hace falta al menos un nivel) */
     mega:{hint:"sacá 3 estrellas en todos los niveles de Repetir y Repetir avanzado, y en el Desafío de repetir",ok:()=>{ const ms=MISSIONS.filter(m=>!m.py&&(m.part===4||m.part===4.5)); return ms.length>0&&all3(ms)&&CHALLENGES.filter(c=>c.part===4).every(chPlayed3); }},
-    dios:{hint:"sacá 3 estrellas en todos los niveles y todos los desafíos del juego",ok:()=>all3(MISSIONS)&&CHALLENGES.every(chPlayed3)}};
+    dios:{hint:"sacá 3 estrellas en todos los niveles y todos los desafíos del juego",ok:()=>all3(MISSIONS)&&CHALLENGES.every(chPlayed3)},
+    /* ULTRA BOT: superar «El color dice el camino» (parte 8.5; en Python es la 4.7). Chicos no la tiene: no se regala */
+    ultra:{hint:"superá «El color dice el camino», en los niveles avanzados de Condicionales",ok:()=>{ const p=ED.kind==="python"?4.7:8.5, ms=MISSIONS.filter(m=>m.part===p); return ms.length>0&&ms.every(m=>SAVE.stars[m.id]); }}};
   function secretOk(s){ return !s.secret||PROFE||freeNow()||SECRETS[s.secret].ok(); }
   const promoOnly=s=>!!s.secret&&!PROFE&&freeNow()&&!SECRETS[s.secret].ok();
   /* si terminó la promo y tenía puesto un secreto que no ganó, vuelve a GENI */
@@ -132,6 +134,7 @@ export function boot(hidden?: Record<string, unknown>) {
     const s=o.skin, f=FACES.some(x=>x.id===o.face)||EXPR.includes(o.face)?o.face:"normal";
     if(s==="mega"){ m="#0B0F1A"; l="#22D3FF"; b="#151A27"; k="#22D3FF"; } /* 67 BOT: negro con azul neón, sin importar los colores elegidos */
     if(s==="dios"){ m="#F1F4F9"; l="#FFD34D"; b="#FFFFFF"; k="#B8901A"; } /* DIOS BOT: blanco y dorado */
+    if(s==="ultra"){ m="#1C1430"; l="#C4B5FD"; b="#2A1F42"; k="#7C5CE6"; } /* ULTRA BOT: violeta oscuro, misterioso */
     if(s==="messi"){ m="#6CACE4"; l="#FFFFFF"; b="#FFFFFF"; } /* Messi bot: celeste y blanco, sin importar los colores elegidos */
     const sw=`stroke="${k}" stroke-width="2.5" stroke-linejoin="round"`;
     const eye=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#57E1FF"/>`;
@@ -228,7 +231,17 @@ export function boot(hidden?: Record<string, unknown>) {
         `<path d="M-27 2 Q-30 26 -16 38 Q-10 50 0 44 Q10 50 16 38 Q30 26 27 2 Q14 10 0 8 Q-14 10 -27 2Z" fill="#FFFFFF" ${sw}/>`+
         `<path d="M-12 18 Q-10 28 -8 34 M0 16 V38 M12 18 Q10 28 8 34" stroke="#D9DEE8" stroke-width="2" fill="none" stroke-linecap="round"/>`+
         `<path d="M-15 5 Q-8 0 0 5 Q8 0 15 5 Q9 10 0 8 Q-9 10 -15 5Z" fill="#FFFFFF" ${sw}/>`; }
-    const scr=s==="mega"?"#05070D":s==="dios"?"#2B2340":"#0D3049", glow=s==="mega"?"#22D3FF":s==="dios"?"#FFD34D":"";
+    if(s==="ultra"){
+      /* ULTRA BOT: capucha oscura, una banda vertical brillante en el medio (termina en flecha entre los ojos) y ojos blancos ultra brillantes */
+      const W="#FFFFFF", halo="#D9CCFF";
+      pupils=(f==="normal"?[-9,9].map(x=>`<ellipse cx="${x}" cy="-10" rx="8" ry="6.5" fill="${halo}" opacity=".55"/><ellipse cx="${x}" cy="-10" rx="5.2" ry="4.2" fill="${W}"/>`).join(""):pupils.split("#57E1FF").join(W))+
+        `<path d="M-17 -10 H-22 M17 -10 H22" stroke="${W}" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>`;
+      mouth="";
+      back=`<path d="M-31 -10 Q-36 -46 0 -50 Q36 -46 31 -10 Q40 14 34 30 H-34 Q-40 14 -31 -10Z" fill="${m}" ${sw}/>`;
+      front=`<path d="M-3.2 -56 H3.2 V-20 L6 -20 L0 -11 L-6 -20 L-3.2 -20Z" fill="${halo}" opacity=".6"/>`+
+        `<path d="M-2 -55 H2 V-21 L4 -21 L0 -13 L-4 -21 L-2 -21Z" fill="${W}"/>`+
+        `<path d="M-6 14 Q0 17 6 14" stroke="${l}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>`; }
+    const scr=s==="mega"?"#05070D":s==="dios"?"#2B2340":s==="ultra"?"#08050F":"#0D3049", glow=s==="mega"?"#22D3FF":s==="dios"?"#FFD34D":s==="ultra"?"#B69CFF":"";
     const core=`<g class="flame"><path d="M-10 30 Q0 52 10 30Z" fill="${l}"/><path d="M-5 30 Q0 43 5 30Z" fill="#fff"/></g>${back}
    <rect x="-19" y="14" width="38" height="16" rx="7" fill="${m}" ${sw}/>
    <circle cx="-33" cy="-6" r="8" fill="${m}" ${sw}/><circle cx="33" cy="-6" r="8" fill="${m}" ${sw}/>
