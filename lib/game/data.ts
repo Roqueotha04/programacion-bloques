@@ -1258,6 +1258,27 @@ export const EDITION_PARTS={
   normal:PARTS.map(partRow),
   chicos:PARTS.filter(p=>p.studio||GROUPS.some(g=>g.part===p.id&&KIDS_GRPS.has(g.id))).map(partRow).concat(KIDS_PARTS.parts.map(partRow),KIDS_EV.parts.map(partRow),REVIEW_PARTS.map(partRow),REP_KIDS.parts.map(partRow)),
   python:[...PY_PARTS,...REVIEW_PARTS,STUDIO_PART,...PY_REP.parts].map(partRow)};
+/* EDITION_WORLDS: los mundos de cada vista (con el de repaso) y sus partes, para el panel por mundo. lock = cómo viene en el código */
+const worldRows=(list,parts)=>list.map(W=>({id:W.id,title:W.title,review:!!W.review,lock:!!W.lock,
+  parts:(W.parts||[]).map(id=>parts.find(p=>p.id===id)).filter(Boolean)}));
+export const EDITION_WORLDS={normal:worldRows(NORMAL_WORLDS,EDITION_PARTS.normal),chicos:worldRows(KIDS_WORLDS,EDITION_PARTS.chicos),python:worldRows(PY_WORLDS,EDITION_PARTS.python)};
+/* configuración de una vista: {parts:[ids ocultos], worlds:{[id]:{on?, free?}}}. Un array viejo (solo partes ocultas) se lee como {parts:array, worlds:{}}.
+   on: el profe habilitó (true) u ocultó (false) el mundo; sin on vale lo del código (!lock). free: «Sin progreso», todo el mundo abierto */
+const isNum=n=>typeof n==="number"&&Number.isFinite(n);
+export function normCfg(x){ const out={parts:[],worlds:{}};
+  if(Array.isArray(x)){ out.parts=x.filter(isNum); return out; }
+  if(!x||typeof x!=="object") return out;
+  if(Array.isArray(x.parts)) out.parts=x.parts.filter(isNum);
+  if(x.worlds&&typeof x.worlds==="object"&&!Array.isArray(x.worlds))
+    for(const [k,v] of Object.entries(x.worlds)){ if(!/^\d{1,2}$/.test(k)||!v||typeof v!=="object") continue;
+      const o={}; if(typeof v.on==="boolean") o.on=v.on; if(typeof v.free==="boolean") o.free=v.free; out.worlds[k]=o; }
+  return out; }
+/* aplica la parte de mundos a la edición activa (se puede volver a llamar: lock0 guarda cómo venía). Oculto = lock (candado «Próximamente»);
+   free marca las partes del mundo (PARTS[].free) y groupState las abre todas, como las de repaso */
+export function applyWorldCfg(worlds){ worlds=worlds||{};
+  WORLDS.forEach(W=>{ if(!("lock0" in W)) W.lock0=!!W.lock; const c=worlds[W.id]||{};
+    W.lock=typeof c.on==="boolean"?!c.on:W.lock0; W.free=!W.review&&c.free===true; });
+  PARTS.forEach(p=>{ const W=WORLDS.find(x=>x.id===p.world); p.free=!!(W&&W.free); }); }
 /* oculta partes de la edición activa. Las que dependían de una oculta pasan a pedir lo que pedía ella (no quedan trabadas).
    mark (modo profe): no saca nada, solo marca p.hidden para mostrar «oculta» en el menú */
 export function hideParts(ids,mark){

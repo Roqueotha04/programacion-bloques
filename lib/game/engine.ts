@@ -216,7 +216,7 @@ export function groupState(stars,codes=[]){
       if(!open) gate=miss;
       else if(P.code&&!codes.includes(P.id)){ open=false; needCode=P.id; } }
     else { gate=prev.gate; needCode=prev.needCode; prevLeft=prev.ms.length-prev.done; open=prev.open&&prevLeft===0&&earned>=g.need; }
-    if(PARTS.find(p=>p.id===g.part)?.review){ open=true; gate=null; needCode=null; prevLeft=0; } /* mundo de repaso: todo abierto */
+    { const P0=PARTS.find(p=>p.id===g.part); if(P0?.review||P0?.free){ open=true; gate=null; needCode=null; prevLeft=0; } } /* mundo de repaso o «Sin progreso» (config del profe): todo abierto */
     return prev={g,ms,done,open,prevLeft,prevTitle:prev&&prev.g.title,gate,needCode,earned}; });
 }
 /* notación de la solución: u d l r mover, p b t n f acciones (t = voltereta), «N(...)» repetir N veces, «?x(...)» si roja, «?v(...)» si verde,

@@ -622,6 +622,9 @@ canvas#conf{ position:fixed; inset:0; pointer-events:none; z-index:150; width:10
 .repband:hover{ transform:translateY(-2px); }
 .repband:active{ transform:translateY(4px); box-shadow:none; }
 .repband.no{ animation:shake .4s; }
+.repband.locked .rbart{ filter:grayscale(1); opacity:.5; }
+.repband.locked:hover{ transform:none; }
+.repband .profe{ align-self:flex-start; margin-top:4px; font-size:13px; }
 .rbart{ position:relative; flex:0 0 108px; height:84px; }
 .rbmap{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) translateX(calc(var(--k)*26px)) rotate(calc(var(--k)*9deg)); transition:transform .25s; }
 .rbmap .mini{ box-shadow:0 3px 8px rgba(13,48,73,.25); border:2px solid #fff; }
@@ -820,6 +823,19 @@ body.busy .picked,body.busy .picksw{ pointer-events:none; }
 .cfgrow input{ width:22px; height:22px; accent-color:var(--ok); }
 .cfgrow b{ width:64px; font-size:14px; color:var(--muted); }
 .cfgrow:has(input:not(:checked)){ opacity:.65; }
+/* panel por mundo: un bloque por mundo con sus dos selects y las partes plegadas */
+.cfgw{ display:grid; gap:10px; padding:12px 14px; border-radius:16px; border:2px solid var(--line2); background:#fff; }
+.cfgw.off{ background:var(--bg2); }
+.cfgw.off .cfgwh b{ color:var(--muted); }
+.cfgwh{ display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+.cfgwh b{ font-size:16px; color:var(--ink); }
+.cfgwh i{ font-style:normal; font-size:13px; color:var(--muted); }
+.cfgsel{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.cfgsel label{ display:flex; align-items:center; gap:6px; font-weight:700; font-size:14px; color:var(--muted); }
+.cfgsel select{ padding:6px 10px; border-radius:10px; border:2px solid var(--line2); background:#fff; font:inherit; font-weight:700; color:var(--ink); cursor:pointer; }
+.cfgw .cfgnote{ margin:0; font-size:14px; color:var(--muted); }
+.cfgparts summary{ cursor:pointer; font-weight:700; font-size:14px; color:var(--ink); padding:2px 0; }
+.cfgprows{ display:grid; gap:8px; margin-top:8px; }
 .cfgpass{ position:relative; }
 .cfgpass .minput{ padding-right:96px; }
 .cfgeye{ position:absolute; right:10px; top:50%; transform:translateY(calc(-50% + 8px)); padding:6px 12px; border-radius:10px; border:2px solid var(--line2); background:#fff; font-weight:700; font-size:14px; color:var(--ink); }

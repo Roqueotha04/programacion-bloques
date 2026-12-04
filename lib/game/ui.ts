@@ -2,7 +2,7 @@
 /* Código extraído del juego original. No reescribir en React. */
 "use client";
 
-import { WORLDS, PARTS, GROUPS, MISSIONS, CHALLENGES, CLASS_CODES, applyKids, applyPython, hideParts, pyHiddenFix, EDITION_PARTS, ED, EVR, evCapOf, evActsOf } from "./data";
+import { WORLDS, PARTS, GROUPS, MISSIONS, CHALLENGES, CLASS_CODES, applyKids, applyPython, hideParts, pyHiddenFix, EDITION_WORLDS, normCfg, applyWorldCfg, ED, EVR, evCapOf, evActsOf } from "./data";
 import {
   ACTS, DIRS, MAXSTEPS, MAXACT, countProgram, hasCall, parseSol, cellColor, cellsOf, sense, pickWorlds, worldMap, countB, countBlocks, find,
   fmtTime, goalLeft, goalMet, groupState, hasE, hasRepeat, hasRepeatAll, limitFor, maxStars, optFor, starsAdv, starsPy,
@@ -13,15 +13,15 @@ import { parsePy, pyWalk, pyLines, pyMissing, PY_REQ_TIP, blocksToPy, pyHTML, py
 import { freshSave, isKids, isProfe, isPython, saveKey } from "./save";
 
 let booted = false;
-/* hidden: partes ocultas por vista que eligió el profe ({normal:[4.5], chicos:[], python:[]}), leídas en page.tsx */
-export function boot(hidden?: Record<string, number[]>) {
+/* hidden: configuración del profe por vista ({normal:{parts:[4.5],worlds:{4:{on:true,free:true}}}, …}; un array viejo = solo partes), leída en page.tsx */
+export function boot(hidden?: Record<string, unknown>) {
   if (booted) return;
   booted = true;
   const PY_ED=isPython(); /* edición Python (?python): reemplaza las partes; tiene prioridad sobre ?chicos */
   if (PY_ED) applyPython(); else if (isKids()) applyKids();
-  /* con ?profe las partes ocultas se ven marcadas; con ?test no se oculta nada (selfTest revisa todo) */
-  const hid0=(hidden&&hidden[ED.kind])||[];
-  if (!/[?&]test/.test(location.search)) hideParts(PY_ED?pyHiddenFix(hid0):hid0, isProfe());
+  /* con ?profe las partes ocultas se ven marcadas; con ?test no se oculta nada (selfTest revisa todo). Mundos: oculto (candado) y «Sin progreso» */
+  const cfg0=normCfg(hidden&&hidden[ED.kind]);
+  if (!/[?&]test/.test(location.search)){ hideParts(PY_ED?pyHiddenFix(cfg0.parts):cfg0.parts, isProfe()); applyWorldCfg(cfg0.worlds); }
   const LABEL={u:"Arriba",d:"Abajo",l:"Izquierda",r:"Derecha"};
   
   const $=id=>document.getElementById(id);
@@ -70,11 +70,12 @@ export function boot(hidden?: Record<string, number[]>) {
   function applyProfe(){ if(PROFE){ SAVE.seen=GROUPS.map(g=>g.id).concat(CHALLENGES.map(c=>c.id)); SAVE.owned=["robi","gato","chica","astro","dino","princesa","lentes","rayo","caballero","valquiria","rey"]; SAVE.faces=["normal","guino","enojado","cool"]; } }
   /* el desafío de cada parte se abre al terminar (con al menos 1 estrella) todos sus niveles */
   
-  function chOpen(ch){ return PROFE||(partDone(SAVE.stars,ch.part)&&!worldLocked(worldOf(ch.part))); }
+  function chOpen(ch){ return PROFE||((partDone(SAVE.stars,ch.part)||!!(PARTS.find(P=>P.id===ch.part)||{}).free)&&!worldLocked(worldOf(ch.part))); } /* free: mundo «Sin progreso» */
   
   applyProfe();
   
-  /* mundos: se eligen libres en el carrusel; los que tienen lock quedan cerrados (?profe los abre) y los que no tienen partes son «Próximamente» */
+  /* mundos: se eligen libres en el carrusel; los que tienen lock quedan cerrados (?profe los abre) y los que no tienen partes son «Próximamente».
+     lock viene del código y la configuración del profe lo cambia (applyWorldCfg: «Mundo: Habilitado / Oculto») */
   const worldOf=p=>(PARTS.find(x=>x.id===p)||{}).world||1;
   const worldParts=w=>PARTS.filter(p=>(p.world||1)===w);
   const worldStars=w=>worldParts(w).reduce((a,p)=>a+MISSIONS.filter(m=>m.part===p.id).reduce((b,m)=>b+(SAVE.stars[m.id]||0),0)
@@ -350,7 +351,7 @@ export function boot(hidden?: Record<string, number[]>) {
   
   $("icoRun").innerHTML=ICO.flag(); $("icoStep").innerHTML=ICO.step(); $("icoStop").innerHTML=ICO.restart(); $("icoHint").innerHTML=ICO.bulb();
   
-  $("codeBtn").innerHTML=ICO.lock("#fff")+"<span>Código</span>"; $("trash").innerHTML=ICO.trash(); $("robotBtn").innerHTML=ICO.robot()+"<span>Mi robot</span>"; $("backBtn").innerHTML=ICO.back()+"<span>Misiones</span>";
+  $("codeBtn").innerHTML=ICO.lock("#fff")+"<span>Código</span>"; $("trash").innerHTML=ICO.trash(); $("robotBtn").innerHTML=ICO.robot()+"<span>Mi robot</span>"; $("backBtn").innerHTML=ICO.back()+"<span>Volver</span>";
   
   $("edPlay").innerHTML=ICO.flag()+"Jugar este mapa";
   
@@ -496,13 +497,54 @@ export function boot(hidden?: Record<string, number[]>) {
     const inW=id==="menu"&&!!WORLD; if(inW){ if(WW&&WW.review) setTop(ICO.blocks(),WW.title); else if(WW) setTop(WORLD,"Mundo "+WORLD+" · "+WW.title); else setTop(ICO.pencil(),"Mapa propio"); }
     $("backBtn").classList.toggle("hidden",id==="menu"&&!WORLD); $("codeBtn").classList.toggle("hidden",id!=="menu"); $("logo").classList.toggle("hidden",id!=="menu"||inW);
   
-    $("tTitle").classList.toggle("hidden",id==="menu"&&!inW); $("tStars").classList.toggle("hidden",id!=="game"||inCh||inSt); $("tTimer").classList.toggle("hidden",!inCh); }
+    $("tTitle").classList.toggle("hidden",id==="menu"&&!inW); $("tStars").classList.toggle("hidden",id!=="game"||inCh||inSt); $("tTimer").classList.toggle("hidden",!inCh); navSync(); }
   
   function setTop(num,name){ $("tNum").innerHTML=num; $("tName").textContent=name; }
   
   function renderTopStars(){ const k=G&&G.map.id!=="custom"&&!G.map.studio?(SAVE.stars[G.map.id]||0):0; $("tStars").innerHTML=starRow(k,"rgba(255,255,255,.45)",G?maxStars(G.map):3); }
   
-  $("backBtn").onclick=()=>{ if(SCREEN==="rbench") return benchBack();
+  /* ===== historial del navegador (flechas atrás/adelante). Cada pantalla es una entrada {geni:{s, w, id|ch|st, i, from, n, b}} sin cambiar la URL
+     (así ?profe, ?chicos y ?python quedan). n = profundidad, b = la entrada desde la que se entró (sin su b). Next parchea pushState/replaceState
+     y recarga si un popstate trae estado sin __NA: por eso se llama siempre a window.history en el momento y se copia history.state ({...H, geni}).
+     show() sincroniza: volver a la pantalla de b = history.back(); NAV_REP («Siguiente») reemplaza; lo demás empuja. */
+  const HOME={s:"menu",w:null,n:0}; var NAV_ON=false, RESTORING=false, NAV_REP=false, NAV_CUR=HOME; /* var: show() puede llamarse antes de esta línea */
+  function navCur(){ const g={s:SCREEN,w:WORLD};
+    if(SCREEN==="game"&&G){ if(CH) g.ch=CH.ch.id; else if(G.map.studio) g.st=G.map.studio; else g.id=G.map.id; }
+    if(SCREEN==="studio"&&ST) g.i=ST.i; if(SCREEN==="rbench") g.from=RB.from; return g; }
+  const navKey=g=>[g.s,g.s==="menu"?g.w:"",g.id||"",g.ch||"",g.st||""].join("|");
+  const navHist=()=>(window.history.state&&window.history.state.geni)||HOME;
+  function navWrite(g,push){ const H=window.history.state||{}; NAV_CUR=g;
+    if(push) window.history.pushState({...H,geni:g},""); else window.history.replaceState({...H,geni:g},""); }
+  function navSync(){ const rep=NAV_REP; NAV_REP=false; if(!NAV_ON||RESTORING) return;
+    const st=navCur(), cur=navHist(), {b,n=0}=cur;
+    if(navKey(st)===navKey(cur)) return navWrite({...st,n,b},false);
+    if(b&&navKey(st)===navKey(b)){ NAV_CUR={...b,...st,n:Math.max(0,n-1)}; return window.history.back(); } /* volver adonde se vino: la entrada anterior */
+    if(rep) return navWrite({...st,n,b},false);
+    const {b:_,...par}=cur; navWrite({...st,n:n+1,b:par},true); }
+  /* abre la pantalla de una entrada (atrás/adelante o al recargar). Si no se puede (nivel que ya no está), queda el menú y se corrige la entrada */
+  function navRestore(g){ RESTORING=true;
+    try{ closeModal(); if(SCREEN==="game") stopRun(); if(SCREEN==="rbench") RB.run++;
+      WORLD=g.w===undefined?null:g.w; if(typeof WORLD==="number"&&(!WORLDS.some(w=>w.id===WORLD)||worldLocked(WORLD))) WORLD=null;
+      /* solo se reabre lo que hoy está abierto (al borrar progreso, «adelante» no salta un candado) */
+      const lvOpen=m=>PROFE||!!(groupsNow().find(s=>s.g.id===m.grp)||{}).open;
+      const ch=g.ch&&CHALLENGES.find(c=>c.id===g.ch&&chOpen(c)), mp=g.id==="custom"?(SAVE.custom&&customMap(SAVE.custom.rows)):g.id&&MISSIONS.find(m=>m.id===g.id&&lvOpen(m));
+      if(g.s==="game"&&ch) startChallenge(ch);
+      else if(g.s==="game"&&g.st&&SAVE.studio&&SAVE.studio[g.st-1]){ openStudio(g.st-1); $("stPlay").onclick(); }
+      else if(g.s==="game"&&mp) startPlay(mp);
+      else if(g.s==="shop") openShop(); else if(g.s==="editor") openEditor(); else if(g.s==="studio") openStudio(g.i);
+      else if(g.s==="rbench") openBench(g.from||"menu");
+      else { renderMenu(); show("menu"); }
+    } finally { RESTORING=false; }
+    const now=navCur(); NAV_CUR={...g,...now}; if(navKey(now)!==navKey(g)) navWrite(NAV_CUR,false); }
+  addEventListener("popstate",e=>{ if(!NAV_ON) return; const g=(e.state&&e.state.geni)||HOME, dir=(g.n||0)<(NAV_CUR.n||0)?1:-1;
+    if(navKey(g)===navKey(navCur())){ NAV_CUR=g; return; } /* la pantalla ya es esa (history.back de navSync) */
+    const m=$("modal"); /* con una ventana abierta: atrás/adelante la cierra y no cambia de pantalla (se deshace el paso) */
+    if(m){ if(!m.dataset.lock){ const later=m.querySelector("[data-later]"); if(later&&!later.disabled) later.click(); else closeModal(); } return window.history.go(dir); }
+    navRestore(g); });
+
+  $("backBtn").onclick=()=>{ if(navHist().b) return window.history.back(); /* el paso anterior es nuestro: el navegador vuelve (popstate) */
+    NAV_REP=true; /* sin paso anterior nuestro: el destino de siempre, reemplazando la entrada */
+    if(SCREEN==="rbench") return benchBack();
     if(SCREEN==="studio"){ WORLD=worldOf(14); renderMenu(); return show("menu"); } /* del estudio a la página de «Tu mundo» */
     if(SCREEN==="game"&&G.map.studio){ const i=G.map.studio-1; stopRun(); return openStudio(i); } /* de probar un nivel al estudio */
     if(SCREEN==="game") stopRun(); else if(SCREEN==="menu") WORLD=null; renderMenu(); show("menu"); };
@@ -620,7 +662,7 @@ export function boot(hidden?: Record<string, number[]>) {
         `<div class="wchips">${names}</div>`+
         (locked?`<span class="need">${ICO.lock("#9A5A00")}Próximamente</span>`
                :`<button class="wgo" data-w="${W.id}"><span class="wst">${starIco(true)} ${got} / ${max}</span><span>Jugar</span>${ICO.next()}</button>`)+
-        (PROFE&&W.lock?`<span class="profe">Bloqueado para alumnos</span>`:"")+`</div>`; }).join("");
+        (PROFE&&W.lock?`<span class="profe">Bloqueado para alumnos</span>`:"")+(PROFE&&W.free?`<span class="profe">Sin progreso</span>`:"")+`</div>`; }).join("");
     $("worlds").innerHTML=`<button class="carr prev" id="carPrev" aria-label="Mundo anterior">${CHEV}</button>`+
       `<div class="carview"><div class="cartrack" id="carTrack">${slides}</div></div>`+
       `<button class="carr next" id="carNext" aria-label="Mundo siguiente">${CHEV}</button>`+
@@ -631,15 +673,18 @@ export function boot(hidden?: Record<string, number[]>) {
       $("parts").innerHTML=`<section class="wbanner"><h2>${W.title}</h2><span>${W.sub}</span></section>`+(HW[WORLD]||""); }
   }
   /* franja del mundo de repaso (WORLDS[].review), debajo del carrusel: no es un mundo más. Muestra un mapa de cada parte (en abanico),
-     una etiqueta por mundo que repasa y las estrellas. Todo abierto; si el profe ocultó todas sus partes, no se muestra */
+     una etiqueta por mundo que repasa y las estrellas. Todo abierto; si el profe ocultó todas sus partes, no se muestra.
+     Si el profe ocultó el mundo, se ve con candado («Próximamente») y no se entra */
   function renderRepBand(){ const el=$("repband"), W=WORLDS.find(x=>x.review);
-    if(!W||worldLocked(W.id)){ el.innerHTML=""; return; }
+    if(!W||worldSoon(W.id)){ el.innerHTML=""; return; }
+    const locked=worldLocked(W.id);
     const ps=worldParts(W.id), fan=ps.filter(P=>!P.extra).map(P=>MISSIONS.find(m=>m.part===P.id)).filter(Boolean).slice(0,3);
     const chips=ps.map(P=>`<span class="wchip${P.extra?" xp":""}">${P.extra?ICO.star()+"Experto":escH(P.title.replace(/^Repaso de /,""))}</span>`).join("");
-    el.innerHTML=`<button class="repband" data-w="${W.id}" style="--wc:${W.c};--wl:${W.l}" aria-label="Entrar a ${W.title}">`+
+    el.innerHTML=`<button class="repband${locked?" locked":""}" data-w="${W.id}" data-why="${locked?worldWhy(W.id):""}" style="--wc:${W.c};--wl:${W.l}" aria-label="Entrar a ${W.title}">`+
       `<span class="rbart" aria-hidden="true">${fan.map((m,k)=>`<span class="rbmap" style="--k:${k-(fan.length-1)/2}">${miniMap(m.rows,7)}</span>`).join("")}</span>`+
-      `<span class="rbtxt"><span class="rbtag">${ICO.unlock()}Todo abierto</span><span class="rbh">${W.title}</span><span class="rbsub">${W.sub}</span><span class="wchips">${chips}</span></span>`+
-      `<span class="wgo"><span class="wst">${starIco(true)} ${worldStars(W.id)} / ${worldMax(W.id)}</span><span>Repasar</span>${ICO.next()}</span></button>`;
+      `<span class="rbtxt"><span class="rbtag">${locked?ICO.lock("#9A5A00")+"Próximamente":ICO.unlock()+"Todo abierto"}</span><span class="rbh">${W.title}</span><span class="rbsub">${W.sub}</span><span class="wchips">${chips}</span>`+
+      (PROFE&&W.lock?`<span class="profe">Bloqueado para alumnos</span>`:"")+`</span>`+
+      (locked?"":`<span class="wgo"><span class="wst">${starIco(true)} ${worldStars(W.id)} / ${worldMax(W.id)}</span><span>Repasar</span>${ICO.next()}</span>`)+`</button>`;
   }
   const CHEV=`<svg viewBox="0 0 40 64"><path d="M8 6 L33 32 L8 58" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   function carGo(k,quiet){ const n=CARW().length; k=Math.max(0,Math.min(n-1,k)); if(!quiet&&k!==CAR) SND.pick(); CAR=k;
@@ -718,7 +763,7 @@ export function boot(hidden?: Record<string, number[]>) {
     d.dataset.lock="1"; d.querySelector(".mbox").classList.add("unbox"); SND.unlock(); confetti();
     setTimeout(()=>d.querySelectorAll(".mbtn").forEach(b=>b.disabled=false),1500);
     d.querySelector("[data-later]").onclick=closeModal;
-    const go=d.querySelector("[data-go]"); if(go) go.onclick=()=>{ const n=next(); closeModal(); if(n){ stopRun(); startPlay(n); } if(SCREEN==="game"&&G.ev) openRobotModal(); }; }
+    const go=d.querySelector("[data-go]"); if(go) go.onclick=()=>{ const n=next(); closeModal(); if(n){ stopRun(); NAV_REP=SCREEN==="game"; startPlay(n); } if(SCREEN==="game"&&G.ev) openRobotModal(); }; }
   /* al terminar el último nivel de una parte: invitar a jugar su desafío */
   function chModal(ch){
     const more=PARTS.some(p=>p.after.includes(ch.part));
@@ -769,8 +814,9 @@ export function boot(hidden?: Record<string, number[]>) {
   $("codeBtn").onclick=openCodes;
 
   /* ===== Configuración del profe (inicio) =====
-     botón «Configuración» (solo con ?profe): login con usuario y contraseña (lo controla el servidor, app/api/profe) y un interruptor
-     por parte en cada vista. Lo oculto desaparece para los alumnos de esa vista; acá se ve marcado «Oculta para alumnos» */
+     botón «Configuración» (solo con ?profe): login con usuario y contraseña (lo controla el servidor, app/api/profe) y, en cada vista,
+     un bloque por mundo (habilitado u oculto, en orden o sin progreso, y sus partes). Una parte oculta desaparece para los alumnos de esa
+     vista; acá se ve marcada «Oculta para alumnos». Un mundo oculto se ve con candado */
   const ED_NAMES={normal:"Normal",chicos:"Chicos (6 a 8)",python:"Python"};
   async function profeApi(path,body){
     const r=await fetch("/api/profe/"+path,body===undefined?{cache:"no-store"}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -791,27 +837,52 @@ export function boot(hidden?: Record<string, number[]>) {
       try{ const j=await profeApi("login",{user:u.value,pass:p.value}); cfgPanel(j.hidden); }
       catch(err){ go.disabled=false; bumpEl(p,"no"); SND.nope(); p.select(); toast(ICO.lock("#FFC21A"),err.message); } };
   }
-  function cfgPanel(hidden){
-    const state={normal:[...(hidden.normal||[])],chicos:[...(hidden.chicos||[])],python:pyHiddenFix(hidden.python)};
+  /* panel por mundo: «Mundo: Habilitado / Oculto» (oculto = candado «Próximamente»; sin elegir vale lo del código), «Progreso: En orden /
+     Sin progreso» (todo el mundo abierto) y, plegadas, las partes con su casilla (ocultar una parte, como siempre: hideParts).
+     state[vista] = {parts:[ocultas], worlds:{[id]:{on?, free?}}}: el mismo formato que guarda el servidor */
+  function cfgPanel(hidden){ hidden=hidden||{};
+    const state={}; for(const k of Object.keys(ED_NAMES)) state[k]=normCfg(hidden[k]);
+    state.python.parts=pyHiddenFix(state.python.parts);
     let tab=ED.kind;
-    const d=openModal(`<span class="mico">${ICO.unlock()}</span><h2>Configuración</h2><p>Elegí qué partes ven los alumnos en cada vista.</p>`+
+    const d=openModal(`<span class="mico">${ICO.unlock()}</span><h2>Configuración</h2><p>Elegí qué mundos y partes ven los alumnos en cada vista.</p>`+
       `<div class="cfgtabs" role="tablist">${Object.keys(ED_NAMES).map(k=>`<button type="button" role="tab" data-tab="${k}">${ED_NAMES[k]}</button>`).join("")}</div>`+
       `<div class="cfglist" id="cfgList"></div>`+
       `<div class="mbtns"><button class="mbtn alt" data-out>Salir</button><button class="mbtn alt" data-later>Cerrar</button><button class="mbtn" data-go>Guardar${ICO.next()}</button></div>`);
     d.querySelector(".mbox").classList.add("cfgbox");
+    const wc=id=>state[tab].worlds[id]||{};
+    const partsTxt=W=>{ const n=W.parts.filter(P=>!state[tab].parts.includes(P.id)).length; return `Partes · ${n} de ${W.parts.length} visibles`; };
+    const opt=(v,txt,sel)=>`<option value="${v}"${sel?" selected":""}>${txt}</option>`;
     const draw=()=>{ d.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
-      d.querySelector("#cfgList").innerHTML=EDITION_PARTS[tab].map(P=>{ const on=!state[tab].includes(P.id);
-        return `<label class="cfgrow"><span>Parte ${P.id} · ${escH(P.title)}${P.extra?' <i>extra</i>':""}</span>`+
-          `<input type="checkbox" role="switch" data-p="${P.id}"${on?" checked":""}><b>${on?"Visible":"Oculta"}</b></label>`; }).join(""); };
+      d.querySelector("#cfgList").innerHTML=EDITION_WORLDS[tab].map(W=>{ const c=wc(W.id), on=typeof c.on==="boolean"?c.on:!W.lock;
+        const head=`<div class="cfgwh"><b>${W.review?"":`Mundo ${W.id} · `}${escH(W.title)}</b>${W.lock?'<i>bloqueado de entrada</i>':""}</div>`;
+        if(!W.parts.length) return `<section class="cfgw off">${head}<p class="cfgnote">No tiene partes en esta vista: se ve «Próximamente».</p></section>`;
+        return `<section class="cfgw${on?"":" off"}" data-wbox="${W.id}">${head}<div class="cfgsel">`+
+          `<label>Mundo<select data-w="${W.id}" data-k="on">${opt(1,"Habilitado",on)}${opt(0,"Oculto",!on)}</select></label>`+
+          (W.review?`<span class="cfgnote">Progreso: siempre todo abierto</span>`
+                   :`<label>Progreso<select data-w="${W.id}" data-k="free">${opt(0,"En orden",!c.free)}${opt(1,"Sin progreso",!!c.free)}</select></label>`)+`</div>`+
+          `<details class="cfgparts"><summary>${partsTxt(W)}</summary><div class="cfgprows">`+
+          W.parts.map(P=>{ const vis=!state[tab].parts.includes(P.id);
+            return `<label class="cfgrow"><span>Parte ${P.id} · ${escH(P.title)}${P.extra?' <i>extra</i>':""}</span>`+
+              `<input type="checkbox" role="switch" data-p="${P.id}"${vis?" checked":""}><b>${vis?"Visible":"Oculta"}</b></label>`; }).join("")+
+          `</div></details></section>`; }).join(""); };
     d.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{ tab=b.dataset.tab; draw(); });
-    d.querySelector("#cfgList").addEventListener("change",e=>{ const id=Number(e.target.dataset.p), on=e.target.checked;
-      state[tab]=on?state[tab].filter(x=>x!==id):[...state[tab],id]; e.target.nextElementSibling.textContent=on?"Visible":"Oculta"; });
+    d.querySelector("#cfgList").addEventListener("change",e=>{ const t=e.target;
+      if(t.dataset.p!==undefined){ const id=Number(t.dataset.p), on=t.checked;
+        state[tab].parts=on?state[tab].parts.filter(x=>x!==id):[...state[tab].parts,id]; t.nextElementSibling.textContent=on?"Visible":"Oculta";
+        const box=t.closest(".cfgw"), W=EDITION_WORLDS[tab].find(x=>String(x.id)===box.dataset.wbox); box.querySelector("summary").textContent=partsTxt(W); return; }
+      if(t.dataset.w===undefined) return;
+      const id=t.dataset.w, c={...wc(id)}, yes=t.value==="1";
+      if(t.dataset.k==="on"){ c.on=yes; t.closest(".cfgw").classList.toggle("off",!yes); }
+      else if(yes) c.free=true; else delete c.free;
+      if(Object.keys(c).length) state[tab].worlds[id]=c; else delete state[tab].worlds[id]; });
     d.querySelector("[data-later]").onclick=closeModal;
     d.querySelector("[data-out]").onclick=async()=>{ await profeApi("logout",{}).catch(()=>{}); closeModal(); toast(ICO.lock("#FFC21A"),"Saliste de la configuración"); };
     const save=d.querySelector("[data-go]");
     save.onclick=async()=>{ save.disabled=true;
       try{ for(const k of Object.keys(state)) await profeApi("config",{edition:k,hidden:state[k]});
-        PARTS.forEach(P=>P.hidden=state[ED.kind].includes(P.id)); closeModal(); renderMenu(); toast(ICO.unlock(),"¡Guardado! Los alumnos lo ven al recargar la página"); }
+        /* en vivo en la vista actual (con ?profe no se saca nada: se marca) */
+        const cur=state[ED.kind]; PARTS.forEach(P=>P.hidden=cur.parts.includes(P.id)); applyWorldCfg(cur.worlds);
+        closeModal(); renderMenu(); toast(ICO.unlock(),"¡Guardado! Los alumnos lo ven al recargar la página"); }
       catch(err){ save.disabled=false; toast(ICO.lock("#FFC21A"),err.message); if(err.status===401) cfgLogin(); } };
     draw();
   }
@@ -2531,7 +2602,7 @@ export function boot(hidden?: Record<string, number[]>) {
 
     const b=e.target.closest("[data-next]"); if(!b) return;
   
-    const m=MISSIONS.find(x=>x.id===b.dataset.next); stopRun(); startPlay(m); });
+    const m=MISSIONS.find(x=>x.id===b.dataset.next); stopRun(); NAV_REP=true; startPlay(m); }); /* «Siguiente»: reemplaza la entrada del historial */
   
   
   
@@ -2772,6 +2843,8 @@ export function boot(hidden?: Record<string, number[]>) {
     v.addEventListener("pointerup",e=>{ if(x0==null) return; const dx=e.clientX-x0; x0=null; if(Math.abs(dx)>50) carGo(CAR+(dx<0?1:-1)); });
     v.addEventListener("pointercancel",()=>{ x0=null; }); }
   renderMenu();
+  /* historial: desde acá show() escribe entradas. Al recargar, history.state sigue teniendo la entrada: se reabre esa pantalla */
+  NAV_CUR=navHist(); NAV_ON=true; if(navKey(NAV_CUR)!==navKey(navCur())) navRestore(NAV_CUR);
   
   if(/[?&]test/.test(location.search)){ const box=document.createElement("div"); box.className="testbox";
   

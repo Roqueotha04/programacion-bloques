@@ -11,8 +11,8 @@ import { StudioScreen } from "./StudioScreen";
 import { Sky } from "./Sky";
 import { TopBar } from "./TopBar";
 
-/* hidden: partes que el profe ocultó en cada vista (se lee en el servidor, app/page.tsx). Solo se usa al bootear. */
-export function GameApp({ hidden }: { hidden?: Record<string, number[]> }) {
+/* hidden: configuración del profe por vista (partes ocultas y mundos; se lee en el servidor, app/page.tsx). Solo se usa al bootear. */
+export function GameApp({ hidden }: { hidden?: Record<string, unknown> }) {
   useEffect(() => {
     boot(hidden);
     // eslint-disable-next-line react-hooks/exhaustive-deps
