@@ -1013,6 +1013,18 @@ body[data-scr="rbench"]{ background-color:#1E1445; background-image:radial-gradi
 /* teclas con flechas claras en cualquier parte */
 .kcap .karw{ width:20px; height:20px; }
 #keypad .kpb .karw{ width:30px; height:30px; margin:auto; }
+/* chicos: teclas grandes con lo que hace cada una, y eventos más grandes en el programa */
+#keypad.simple{ gap:12px; }
+#keypad.simple .kpb{ height:auto; min-width:86px; min-height:76px; padding:8px 12px; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+#keypad.simple .kpb .karw{ width:34px; height:34px; margin:0; }
+#keypad .kpl{ font-size:13px; font-weight:800; line-height:1; color:#5B3FA8; }
+.evzone.big .evrow{ gap:10px; }
+.canvas .evzone.big .evmini[data-ev]{ font-size:17px; padding:10px 14px; }
+.evzone.big .evmini .kcap{ min-width:44px; height:44px; font-size:20px; }
+.evpnote{ margin:4px 2px 10px; font-size:14px; line-height:1.35; color:var(--ink); }
+.pwb.taken{ opacity:.45; cursor:not-allowed; }
+.pwb small{ font-size:11px; font-weight:700; opacity:.9; }
+.pwb small .karw{ width:12px; height:12px; vertical-align:-2px; }
 /* panel «Mi robot» en la página del Mundo 4 */
 .rbhero{ display:grid; grid-template-columns:190px minmax(0,1fr) auto; align-items:center; gap:30px; padding:26px 32px; margin-bottom:20px; border-radius:24px; background:#fff; box-shadow:0 12px 40px rgba(10,0,40,.3); }
 @media (max-width:760px){ .rbhero{ grid-template-columns:1fr; justify-items:center; text-align:center; padding:22px; } }

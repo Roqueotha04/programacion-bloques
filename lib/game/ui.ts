@@ -118,10 +118,11 @@ export function boot(hidden?: Record<string, unknown>) {
   const BODIES={gris:["#E4EBF3","Gris"],blanco:["#FFFFFF","Blanco"],cel:["#D7F0FF","Celeste"],ver:["#D8F8EC","Verde"],nar:["#FFE8CC","Naranja"],ros:["#FFD9EC","Rosa"],vio:["#E6DEFF","Violeta"],ama:["#FFF3C4","Amarillo"]};
   const ACCENTS={marino:["#14325C","#C5D9F0","Marino"],cel:["#2FB0F0","#BDE8FF","Celeste"],ver:["#1EC48C","#BFF3DF","Verde"],nar:["#FF9A2E","#FFDDB8","Naranja"],ros:["#FF6FB5","#FFD0E6","Rosa"],vio:["#8B6CF0","#DCD2FF","Violeta"],ama:["#F5B800","#FFEBA6","Amarillo"]};
   const SKINS=[{id:"robi",name:"GENI",price:0},{id:"gato",name:"Gatobot",price:6},{id:"chica",name:"Chica bot",price:9},{id:"astro",name:"Astro",price:12},{id:"dino",name:"Dinobot",price:18},{id:"princesa",name:"Princess",price:21},{id:"lentes",name:"Lentes",price:24},{id:"rayo",name:"Rayo",price:30},{id:"messi",name:"Messi bot",price:30},{id:"caballero",name:"Caballero",price:36},{id:"valquiria",name:"Valquiria bot",price:39},{id:"rey",name:"Rey Robot",price:42},{id:"orejon",name:"Stitch",price:80},
-    {id:"mega",name:"67 BOT",price:0,secret:"mega"},{id:"dios",name:"DIOS BOT",price:0,secret:"dios"},{id:"ultra",name:"ULTRA BOT",price:0,secret:"ultra"}].filter(s=>s.id!=="ultra"||ED.kind!=="chicos"); /* chicos no tiene «El color dice el camino» */
+    {id:"mega",name:"67 BOT",price:0,secret:"mega"},{id:"dios",name:"DIOS BOT",price:0,secret:"dios"},{id:"ultra",name:"ULTRA BOT",price:0,secret:"ultra"},{id:"tecla",name:"Tecla bot",price:0,secret:"tecla"},{id:"colo",name:"Colo bot",price:15}].filter(s=>(s.id!=="ultra"||ED.kind!=="chicos")&&((s.id!=="colo"&&s.id!=="tecla")||ED.kind==="chicos")); /* chicos no tiene «El color dice el camino»; Colo bot y Tecla bot son solo de chicos */
   if(!SKINS.some(s=>s.id===SAVE.skin)) SAVE.skin="robi"; /* (antes había una lista vieja que dejaba afuera los secretos y las chicas: al recargar volvían a GENI) */
-  /* promo: DIOS BOT gratis para todos hasta el 04/12/2026 a las 17:40 (hora de la compu), sin aviso. Después se vuelve a ganar */
-  const FREE_UNTIL=new Date(2026,11,4,17,40).getTime(), FREE_SKINS=["dios"], freeNow=s=>FREE_SKINS.includes(s.id)&&Date.now()<FREE_UNTIL;
+  /* promos sin aviso (hora de la compu): DIOS BOT gratis hasta el 04/12/2026 17:40 (después se vuelve a ganar);
+     Colo bot gratis hasta el 09/12/2026 12:00 (después se vuelve a comprar) */
+  const FREE_UNTIL={dios:new Date(2026,11,4,17,40).getTime(),colo:new Date(2026,11,9,12,0).getTime()}, freeNow=s=>!!FREE_UNTIL[s.id]&&Date.now()<FREE_UNTIL[s.id];
   /* robots secretos: no se compran, se ganan. Los desafíos cuentan solo si se jugaron (mira el mejor tiempo, así los códigos de clase no los regalan) */
   const all3=ms=>ms.every(m=>(SAVE.stars[m.id]||0)>=maxStars(m));
   const chPlayed3=ch=>{ const b=SAVE.best[ch.id]; return b!=null&&timeStars(ch,b)>=3; };
@@ -135,11 +136,13 @@ export function boot(hidden?: Record<string, unknown>) {
       ok:()=>{ const ms=evMs(); if(!ms.length) return all3(MISSIONS)&&CHALLENGES.every(chPlayed3);
         const ps=evParts(); return ms.every(m=>SAVE.stars[m.id])&&CHALLENGES.filter(c=>ps.includes(c.part)).every(c=>SAVE.stars[c.id]); }},
     /* ULTRA BOT: superar «El color dice el camino» (parte 8.5; en Python es la 4.7). Chicos no la tiene: no se regala */
+    /* Tecla bot (solo chicos): superar «Gran aventura», la parte 11.5 de eventos de chicos */
+    tecla:{hint:"superá «Gran aventura», en los niveles avanzados del mundo Eventos",ok:()=>{ const ms=ED.kind==="chicos"?MISSIONS.filter(m=>m.part===11.5):[]; return ms.length>0&&ms.every(m=>SAVE.stars[m.id]); }},
     ultra:{hint:"superá «El color dice el camino», en los niveles avanzados de Condicionales",ok:()=>{ const p=ED.kind==="python"?4.7:8.5, ms=MISSIONS.filter(m=>m.part===p); return ms.length>0&&ms.every(m=>SAVE.stars[m.id]); }}};
   function secretOk(s){ return !s.secret||PROFE||freeNow(s)||SECRETS[s.secret].ok(); }
   /* si terminó la promo y tenía puesto un secreto que no ganó, vuelve a GENI */
-  function fixSkin(){ const s=SKINS.find(x=>x.id===SAVE.skin); if(!s||(s.secret&&!skinOwned(s))){ SAVE.skin="robi"; persist(); } }
-  const skinOwned=s=>SAVE.owned.includes(s.id)||(!!s.secret&&secretOk(s));
+  function fixSkin(){ const s=SKINS.find(x=>x.id===SAVE.skin); if(!s||((s.secret||FREE_UNTIL[s.id])&&!skinOwned(s))){ SAVE.skin="robi"; persist(); } }
+  const skinOwned=s=>SAVE.owned.includes(s.id)||freeNow(s)||(!!s.secret&&secretOk(s));
   const lockedSecrets=()=>SKINS.filter(s=>s.secret&&!skinOwned(s));
   const secretMsgs=before=>before.filter(skinOwned).map(s=>`<div class="unl">${ICO.unlock()} ¡Ganaste un robot secreto: ${s.name}! Buscalo en el taller</div>`).join("");
   const EXPR=["wow","sorpresa","triste","cansado"];
@@ -155,6 +158,7 @@ export function boot(hidden?: Record<string, unknown>) {
     if(s==="mega"){ m="#0B0F1A"; l="#22D3FF"; b="#151A27"; k="#22D3FF"; } /* 67 BOT: negro con azul neón, sin importar los colores elegidos */
     if(s==="dios"){ m="#F1F4F9"; l="#FFD34D"; b="#FFFFFF"; k="#B8901A"; } /* DIOS BOT: blanco y dorado */
     if(s==="ultra"){ m="#1C1430"; l="#C4B5FD"; b="#2A1F42"; k="#7C5CE6"; } /* ULTRA BOT: violeta oscuro, misterioso */
+    if(s==="tecla"){ m="#6D28D9"; l="#C4B5FD"; b="#F5F3FF"; k="#3B1A7A"; } /* Tecla bot: violeta, como un teclado de juego */
     if(s==="orejon"){ m="#1340C8"; l="#8DB8FF"; b="#5B8CF5"; } /* Stitch: siempre azul fuerte */
     if(s==="messi"){ m="#6CACE4"; l="#FFFFFF"; b="#FFFFFF"; } /* Messi bot: celeste y blanco, sin importar los colores elegidos */
     const sw=`stroke="${k}" stroke-width="2.5" stroke-linejoin="round"`;
@@ -231,6 +235,16 @@ export function boot(hidden?: Record<string, unknown>) {
       if(f==="normal"||f==="guino"||f==="cool") mouth=`<path d="M-10 9.5 Q0 19 10 9.5" stroke="${m}" stroke-width="3.6" fill="none" stroke-linecap="round"/>`+
         `<path d="M-8 12 L-3 13.8 L-5.8 20.5Z M8 12 L3 13.8 L5.8 20.5Z" fill="#fff" stroke="${k}" stroke-width="1.2" stroke-linejoin="round"/>`;
     }
+    if(s==="colo"){
+      /* Colo bot (solo chicos): pelo colorado corto con flequillo, lentes redondos y pecas */
+      const hair="#E2572B", dark="#A8361A", fr="#1E2A3A";
+      front=`<path d="M-29 -15 Q-32 -40 -6 -42 Q20 -44 29 -25 L29 -15 Q26 -23 21 -25 L16 -20 L11 -26 L5 -21 L0 -27 L-6 -21 L-11 -26 L-16 -20 L-21 -25 Q-26 -21 -29 -15Z" fill="${hair}" ${sw}/>`+
+        `<path d="M-12 -41 L-8 -49 L-4 -42 M1 -43 L7 -50 L9 -42" fill="${hair}" ${sw}/>`+ /* dos mechones parados */
+        `<path d="M-20 -33 Q-12 -37 -4 -33 M4 -35 Q12 -38 20 -31" stroke="${dark}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`+
+        [-9,9].map(x=>`<circle cx="${x}" cy="-10" r="8.5" fill="#BDE8FF" fill-opacity=".18" stroke="${fr}" stroke-width="2.4"/>`).join("")+
+        `<path d="M-0.5 -11 Q0 -13 0.5 -11 M-17.5 -12 H-29 M17.5 -12 H29" stroke="${fr}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`+
+        `<path d="M-14 -15 l3 -2 M4 -15 l3 -2" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>`+ /* brillo de los lentes */
+        [[-22,7],[-18,10],[-23,11],[22,7],[18,10],[23,11]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.2" fill="#C9542A"/>`).join(""); }
     /* chicas: pestañas y cachetes (con la cara normal o guiño) */
     const lashes=f==="normal"||f==="guino"?`<path d="M-12 -17 L-14 -21 M-9 -17 L-9 -22 M-6 -17 L-4 -21 M6 -17 L4 -21 M9 -17 L9 -22 M12 -17 L14 -21" stroke="#57E1FF" stroke-width="1.6" stroke-linecap="round"/>`:"";
     const blush=`<circle cx="-20" cy="10" r="4" fill="#FF9CCB" opacity=".85"/><circle cx="20" cy="10" r="4" fill="#FF9CCB" opacity=".85"/>`;
@@ -265,6 +279,14 @@ export function boot(hidden?: Record<string, unknown>) {
         `<path d="M-27 2 Q-30 26 -16 38 Q-10 50 0 44 Q10 50 16 38 Q30 26 27 2 Q14 10 0 8 Q-14 10 -27 2Z" fill="#FFFFFF" ${sw}/>`+
         `<path d="M-12 18 Q-10 28 -8 34 M0 16 V38 M12 18 Q10 28 8 34" stroke="#D9DEE8" stroke-width="2" fill="none" stroke-linecap="round"/>`+
         `<path d="M-15 5 Q-8 0 0 5 Q8 0 15 5 Q9 10 0 8 Q-9 10 -15 5Z" fill="#FFFFFF" ${sw}/>`; }
+    if(s==="tecla"){
+      /* Tecla bot (secreto de chicos): tres teclas ← ↑ → de corona, una cruz de control a la izquierda y los botones P y B a la derecha */
+      const cap=(x,rot)=>`<rect x="${x}" y="-49" width="14" height="14" rx="3.5" fill="${m}" ${sw}/><rect x="${x+2}" y="-47" width="10" height="8" rx="2" fill="${l}"/>`+
+        `<path d="M${x+7} -40.5 V-45.5 M${x+4.6} -43 L${x+7} -45.5 L${x+9.4} -43" transform="rotate(${rot} ${x+7} -43)" stroke="${k}" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      back=cap(-24,-90)+cap(-7,0)+cap(10,90);
+      front=`<path d="M-22 9 h4 v-4 h4 v4 h4 v4 h-4 v4 h-4 v-4 h-4z" fill="${m}" stroke="${k}" stroke-width="1.2" stroke-linejoin="round"/>`+
+        `<circle cx="15" cy="13" r="3.4" fill="#FF6FB5" stroke="${k}" stroke-width="1.2"/><circle cx="22" cy="8.5" r="3.4" fill="#22D3A0" stroke="${k}" stroke-width="1.2"/>`;
+      if(f==="normal") mouth=`<path d="M-5 11 Q0 15 5 11" stroke="${m}" stroke-width="3" fill="none" stroke-linecap="round"/>`; }
     if(s==="ultra"){
       /* ULTRA BOT: capucha oscura, una banda vertical brillante en el medio (termina en flecha entre los ojos) y ojos blancos ultra brillantes */
       const W="#FFFFFF", halo="#D9CCFF";
@@ -275,7 +297,7 @@ export function boot(hidden?: Record<string, unknown>) {
       front=`<path d="M-3.2 -56 H3.2 V-20 L6 -20 L0 -11 L-6 -20 L-3.2 -20Z" fill="${halo}" opacity=".6"/>`+
         `<path d="M-2 -55 H2 V-21 L4 -21 L0 -13 L-4 -21 L-2 -21Z" fill="${W}"/>`+
         `<path d="M-6 14 Q0 17 6 14" stroke="${l}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>`; }
-    const scr=s==="mega"?"#05070D":s==="dios"?"#2B2340":s==="ultra"?"#08050F":s==="orejon"?"#57E1FF":"#0D3049", glow=s==="mega"?"#22D3FF":s==="dios"?"#FFD34D":s==="ultra"?"#B69CFF":"";
+    const scr=s==="mega"?"#05070D":s==="dios"?"#2B2340":s==="ultra"?"#08050F":s==="orejon"?"#57E1FF":s==="tecla"?"#1E0F45":"#0D3049", glow=s==="mega"?"#22D3FF":s==="dios"?"#FFD34D":s==="ultra"?"#B69CFF":s==="tecla"?"#A78BFA":"";
     const core=`<g class="flame"><path d="M-10 30 Q0 52 10 30Z" fill="${l}"/><path d="M-5 30 Q0 43 5 30Z" fill="#fff"/></g>${back}
    <rect x="-19" y="14" width="38" height="16" rx="7" fill="${m}" ${sw}/>
    ${s==="orejon"?"":`<circle cx="-33" cy="-6" r="8" fill="${m}" ${sw}/><circle cx="33" cy="-6" r="8" fill="${m}" ${sw}/>`}
@@ -1036,10 +1058,11 @@ export function boot(hidden?: Record<string, unknown>) {
   const PY_START="def main():\n    ...\n\nmain()\n";
   let PY_PICK=true; /* en los niveles que dejan elegir: true = «Elegir» (selects), false = «Escribir». Se recuerda entre niveles */
   
+  const tipOf=map=>(ED.kind==="chicos"&&map.ktip)||map.tip; /* ktip: el cartel en chicos (sin «Ir» ni «escuchar eventos») */
   function startPlay(map){
   
     /* eventos: «escuchar eventos» ya viene puesto la primera vez (se puede sacar) */
-    PROGS[map.id]=PROGS[map.id]||(map.ev?[{t:"listen"}]:[]);
+    PROGS[map.id]=PROGS[map.id]||(map.ev&&ED.kind!=="chicos"?[{t:"listen"}]:[]); /* chicos: sin «al tocar» ni «escuchar eventos» (G.simple) */
     /* funciones: tools «f» (1 función, 2 si el mapa dice fns:2); pre: cuerpos ya armados */
     const fids=(map.tools??"r").includes("f")?(map.fns===2?["A","B"]:["A"]):[];
     if(!FUNCS[map.id]){ FUNCS[map.id]={}; NAMES[map.id]={...(map.names||{})}; fids.forEach(f=>{ FUNCS[map.id][f]=map.pre&&map.pre[f]?parseSol(map.pre[f]):[]; }); } /* names: nombre de las funciones que arma el nivel */
@@ -1057,6 +1080,8 @@ export function boot(hidden?: Record<string, unknown>) {
        prog:PROGS[map.id],funcs:FUNCS[map.id],names:NAMES[map.id],fids,fn:fids.length>0,dyn,act:FST[map.id].act,src:FST[map.id].src,edit:FST[map.id].edit,pre:Object.keys(map.pre&&typeof map.pre==="object"?map.pre:{}),lock:map.lock||[],run:0,busy:false,ctx:null,S,tools,rep:tools.includes("r"),opt,max:limitFor(map,opt),hint:false,
        ev:!!map.ev,free:!!map.ev,capture:null,keys:map.keys?[...map.keys]:[],evs:{},evEdit:{},evUse:0,listen:false,live:false,pn:0,kq:Promise.resolve()}; /* eventos: teclas del nivel, sus bloques (evs), si espera teclas (listen), cuántas acciones hizo (pn), toques usados (pr) y eventos que corrieron (fired) */
     G.pr=0; G.fired=new Set();
+    /* chicos: el nivel de eventos no tiene bloques comunes ni «Ir»: las teclas mueven a GENI enseguida (keyPress → evGo) */
+    G.simple=G.ev&&ED.kind==="chicos";
   
     /* mundos: wm = mapa del mundo que se está jugando, worlds = filas de los mundos de este intento, wi = mundo actual (null si no corre) */
     G.tries=0; G.pathLen=(shortest(map,S)||[]).length; G.hold=[]; G.tkT=0; /* trucos: flechas que esperan antes de mover (hold) y su reloj (tkT) */ /* adv: intentos fallidos y largo del camino más corto, para las estrellas */
@@ -1074,7 +1099,7 @@ export function boot(hidden?: Record<string, unknown>) {
     $("robotBtn").classList.toggle("hidden",!G.ev); $("count").classList.toggle("hidden",G.ev); /* eventos: los bloques son del robot, no se cuentan arriba */ $("toolboxBtn").classList.toggle("hidden",!G.tb); $("fcount").classList.toggle("hidden",!G.dyn);
     setTop(map.num||ICO.pencil(),map.ch?`Desafío · Nivel ${map.num} de 3`:map.title); renderTopStars();
 
-    $("hintBtn").classList.toggle("hidden",!!map.ch||!!map.need||!!map.worlds||map.cls===3||G.py||G.ev); $("stepBtn").classList.toggle("hidden",G.ev); $("pauseBtn").classList.toggle("hidden",G.ev); $("pauseBtn").disabled=true; renderKeypad();
+    $("hintBtn").classList.toggle("hidden",!!map.ch||!!map.need||!!map.worlds||map.cls===3||G.py||G.ev); $("stepBtn").classList.toggle("hidden",G.ev); $("pauseBtn").classList.toggle("hidden",G.ev); $("pauseBtn").disabled=true; $("runBtn").classList.toggle("hidden",G.simple); renderKeypad();
 
     renderPalette(); show("game"); drawBoard(false,true); renderProg(true);
   
@@ -1083,12 +1108,12 @@ export function boot(hidden?: Record<string, unknown>) {
     if(map.ch&&map.num===1){ const ch=CHALLENGES.find(c=>c.id===map.ch);
   
       say("",ICO.clock(),"El reloj mide cuánto tardás",`3 estrellas: menos de ${fmtTime(ch.t3)} · 2 estrellas: menos de ${fmtTime(ch.t2)}`); }
-    else if(map.tip) say("",G.py?ICO.code("#3776AB"):G.fun?(/[kjc]/.test(map.rows.join(""))&&!/[OU]/.test(map.rows.join(""))?ICO.key("#B98500"):ICO.portal("#06B6D4")):ICO.blocks(),map.tip[0],map.tip[1]+(map.goal&&!map.ev?` · Meta: ${map.goal} líneas`:""));
+    else if(map.tip) say("",G.py?ICO.code("#3776AB"):G.fun?(/[kjc]/.test(map.rows.join(""))&&!/[OU]/.test(map.rows.join(""))?ICO.key("#B98500"):ICO.portal("#06B6D4")):ICO.blocks(),tipOf(map)[0],tipOf(map)[1]+(map.goal&&!map.ev?` · Meta: ${map.goal} líneas`:""));
     else if(G.py&&map.worlds) say("",ICO.ifq("#6366F1"),"¡El mapa cambia!",`Tu programa tiene que funcionar en todos los mapas: usá si color == … · Normal: de a uno · Doble: todos a la vez${map.goal?` · Meta: ${map.goal} líneas`:""}`);
     else if(G.py&&G.pick) say("",ICO.code("#3776AB"),"¡Armá el programa en Python!","En cada línea elegí la orden · ＋ agrega una línea · Ir para probar");
     else if(G.py) say("",ICO.code("#3776AB"),"¡Escribí el programa en Python!","Tocá un comando de la izquierda para agregarlo · Ir para probar");
 
-    else if(map.ev) say("",ICO.robot(),"Tu robot espera tus teclas",map.tricks?"Armá tus trucos en «Mi robot» · Apretá sus flechas rápido: GENI hace el truco sin moverse":map.energy?"Cuidá la energía: las baterías la llenan":map.presses?`Tenés ${map.presses} toques: hacé que cada uno rinda`:"Revisá «Mi robot», tocá Ir y apretá tus teclas");
+    else if(map.ev) say("",ICO.robot(),"Tu robot espera tus teclas",map.tricks?"Armá tus trucos en «Mi robot» · Apretá sus flechas rápido: GENI hace el truco sin moverse":map.energy?"Cuidá la energía: las baterías la llenan":map.presses?`Tenés ${map.presses} toques: hacé que cada uno rinda`:G.simple?"Apretá tus teclas para mover a GENI · Para cambiarlas tocá «Mi robot»":"Revisá «Mi robot», tocá Ir y apretá tus teclas");
     else if(map.adv) say("",ICO.blocks(),"¡Una función que se llama a sí misma!",`Creá tu función y llamala adentro de ella misma: se repite hasta llegar a la estrella${G.nX||G.nV?" · Pintá las rojas y bailá en las verdes":""} · ${lim}`);
     else if(map.worlds) say("",ICO.ifq("#6366F1"),"¡El mapa cambia!",`Tu programa tiene que funcionar en todos los mapas · Normal: de a uno · Doble: todos a la vez · ${lim}`);
     else if((G.nV||G.nX)&&!tools.includes("i")&&!tools.includes("n")) say("",ICO.music("#11986A"),G.nX?"Pintá las rojas y bailá en las verdes":G.nV>1?"¡Bailá en las celdas verdes!":"¡Bailá en la celda verde!",`Después, a la estrella${map.cls===2?" · "+lim:""}`);
@@ -1345,6 +1370,8 @@ export function boot(hidden?: Record<string, unknown>) {
     if(G.fn){ h+=`<div class="pgroup" id="pg-fn"><h4><i style="background:var(--fn)"></i>Funciones</h4>${G.dyn?addFnHTML(true):""}${G.act.map(f=>blockHTML({t:"call",f},null,true)).join("")}${G.dyn?tbBlkPalHTML():""}</div>`;
       cats+=`<button class="cat" data-g="pg-fn"><i style="background:var(--fn)"></i>Funciones</button>`; }
     /* eventos: arriba de todo el bloque «al apretar» (se le cambia la tecla tocándola) */
+    if(G.simple){ $("pal").innerHTML=`<div class="pgroup" id="pg-evt"><h4><i style="background:var(--evt)"></i>Eventos</h4><p class="evpnote">Tus teclas mueven a GENI. Para cambiar lo que hace cada una:</p><button class="robotpal" data-robot>${ICO.robot()}<span>Mi robot</span></button></div>`;
+      $("cats").innerHTML=`<button class="cat on" data-g="pg-evt"><i style="background:var(--evt)"></i>Eventos</button>`; return; }
     if(G.ev){ h=`<div class="pgroup" id="pg-evt"><h4><i style="background:var(--evt)"></i>Eventos</h4>${blockHTML({t:"listen"},null,true)}<button class="robotpal" data-robot>${ICO.robot()}<span>Mi robot</span></button></div>`+h;
       cats=`<button class="cat on" data-g="pg-evt"><i style="background:var(--evt)"></i>Eventos</button>`+cats.replace('class="cat on"','class="cat"'); }
     $("pal").innerHTML=h; $("cats").innerHTML=cats;
@@ -1371,7 +1398,7 @@ export function boot(hidden?: Record<string, unknown>) {
   /* zona «Mis eventos» (debajo del programa, como «Mis funciones»): los eventos van en el orden en que se pusieron (ese orden decide quién corre primero
      si dos usan la misma tecla) */
   function evsHTML(){ const ids=Object.keys(G.evs), cap=evCap();
-    return `<div class="evzone"><h5>Eventos de mi robot <span class="fcap">${ids.length} de ${G.evUse}</span></h5>`+
+    return `<div class="evzone${G.simple?" big":""}"><h5>Eventos de mi robot <span class="fcap">${ids.length} de ${G.evUse}</span></h5>`+
       (ids.length?`<div class="evrow">${ids.map(evMiniHTML).join("")}</div>`:`<div class="evph">${ICO.key("#4A3300")}Tu robot todavía no escucha ningún evento</div>`)+
       `<div class="fadd"><button class="faddbtn" data-robot>${ICO.robot()}<span>Cambiar mis eventos</span></button>${G.evUse<cap?`<span class="fnote">Este nivel usa hasta ${G.evUse}</span>`:""}</div></div>`; }
   function condChip(c){ return COLS[c]?`<i style="--cc:${COLS[c][1]}"></i>${COLS[c][0]}`:`<i class="wc">${ARR[c[1]]}</i>${c[0]==="n"?"no hay pared":"pared"}`; }
@@ -1486,6 +1513,7 @@ export function boot(hidden?: Record<string, unknown>) {
   function renderProg(full){
     if(G.py) return renderPy(full);
 
+    if(G.simple){ $("canvas").innerHTML=evsHTML()+`<div class="dropline hidden" id="dropline"></div>`; renderKeypad(); $("goal").classList.add("hidden"); resetClear(); return; }
     const root=G.prog.length?listHTML(G.prog,""):`<div class="rootph">${ICO.drag()}${G.ev?"Lo que hace al empezar":"Arrastrá bloques acá"}</div>`;
 
     $("canvas").innerHTML=`<div class="blk hat"><span>al tocar</span><span class="ic">${ICO.flag("#11986A")}</span></div><div class="list root" data-l="">${root}</div>${fnsHTML()}${mirrorHTML()}`+
@@ -1786,6 +1814,9 @@ export function boot(hidden?: Record<string, unknown>) {
   /* selector de tecla (niveles libres): un menú chico pegado al botón «?» con algunas teclas para tocar; también se puede apretar una tecla del
      teclado (letras, números, flechas o espacio) y Esc lo cierra */
   const PICK=["u","d","l","r","s","k:w","k:a","k:s","k:d","k:q","k:e","k:z","k:x"];
+  /* chicos: solo las flechas, el espacio, la P y la B (las teclas viejas que no están acá se sueltan: hay que volver a elegirlas) */
+  const KPICK=["u","d","l","r","s","k:p","k:b"], pickKeys=()=>ED.kind==="chicos"?KPICK:PICK;
+  if(ED.kind==="chicos") SAVE.robot.ev.forEach(x=>{ if(x&&x.key&&!KPICK.includes(x.key)) x.key=null; });
   function closeKeyMenu(){ const m=$("kmenu"); if(m) m.remove(); if(G) G.capture=null; }
   /* eventos del robot: G.evs son los mismos objetos de SAVE.robot (id «e1»… = lugar 1…). Solo van los que tienen tecla y entran en el nivel */
   function syncEvs(){ G.evs={}; G.evEdit={}; G.evUse=G.map.evmax;
@@ -1813,6 +1844,8 @@ export function boot(hidden?: Record<string, unknown>) {
   /* el evento del lugar i usa la tecla k: si la tenía un lugar que acá no se usa (de use en adelante), se la libera */
   function setSlotKey(i,k){ SAVE.robot.ev.forEach((x,j)=>{ if(x&&j!==i&&x.key===k) x.key=null; }); SAVE.robot.ev[i].key=k; }
   const keyTaken=(i,k,use)=>SAVE.robot.ev.some((x,j)=>x&&j<use&&j!==i&&x.key===k);
+  /* chicos: cada acción va en un solo evento. Devuelve el lugar que ya hace la acción id (o -1) */
+  const actOwner=(i,id)=>ED.kind==="chicos"?SAVE.robot.ev.findIndex((x,j)=>x&&j!==i&&x.body.some(b=>pwOf(b)===id)):-1;
   function openBench(from,slot){ if(SCREEN==="game") stopRun(); RB.from=from; RB.modal=false; RB.key=null; RB.act=null;
     const tk=trickOn(); BMAP.rows=tk?BENCH_TRICK:BENCH_ROWS; BMAP.tricks=tk?"tgh":undefined;
     setTop(ICO.robot(),"Taller de eventos"); show("rbench"); renderBench(); benchReset();
@@ -1828,9 +1861,10 @@ export function boot(hidden?: Record<string, unknown>) {
         `<span class="evc-to">${arwSVG("r")}</span>`+
         `<div class="evc-f"><span class="lab">El robot</span><div class="aseq">${acts}</div></div></div>`+
         (off?`<p class="evoff">Este nivel no lo usa</p>`:len>A?`<p class="evoff">Acá solo corre ${A===1?"la primera acción":`hasta la acción ${A}`}</p>`:"");
-      if(RB.key===i) h+=`<div class="bpick"><span class="bph">Elegí la tecla, o apretala en el teclado</span><div class="bkeys">${PICK.map(k=>`<button class="kpb${k==="s"?" wide":""}${s.key===k?" cur":""}" data-pkey="${k}"${keyTaken(i,k,use)?" disabled":""}>${keyHTML(k)}</button>`).join("")}</div></div>`;
+      if(RB.key===i) h+=`<div class="bpick"><span class="bph">Elegí la tecla, o apretala en el teclado</span><div class="bkeys">${pickKeys().map(k=>`<button class="kpb${k==="s"?" wide":""}${s.key===k?" cur":""}" data-pkey="${k}"${keyTaken(i,k,use)?" disabled":""}>${keyHTML(k)}</button>`).join("")}</div></div>`;
       if(RB.act&&+RB.act.split(":")[0]===i){ const b=s.body[+RB.act.split(":")[1]], a=b?pwOf(b):null;
-        h+=`<div class="bpick"><span class="bph">Elegí qué hace el robot</span><div class="bkeys">${Object.keys(PW).map(id=>`<button class="pwb${a===id?" cur":""}" data-ppow="${id}">${pwIcon(id)}${PW[id].name}</button>`).join("")}${b&&len>1?`<button class="pwb del" data-ppow="x">✕ Quitar acción</button>`:""}</div></div>`; }
+        h+=`<div class="bpick"><span class="bph">Elegí qué hace el robot</span><div class="bkeys">${Object.keys(PW).map(id=>{ const o=a===id?-1:actOwner(i,id), w=o>=0?ev[o]:null;
+          return `<button class="pwb${a===id?" cur":""}${w?" taken":""}" data-ppow="${id}"${w?` disabled title="Ya la usa otro evento"`:""}>${pwIcon(id)}${PW[id].name}${w?`<small>ya está en ${w.key?keyHTML(w.key):"otro evento"}</small>`:""}</button>`; }).join("")}${b&&len>1?`<button class="pwb del" data-ppow="x">✕ Quitar acción</button>`:""}</div></div>`; }
       h+=`</div>`; }
     h+=n<cap?`<button class="addev" data-badd>＋ Agregar evento</button>`:`<p class="evlim">Llegaste al límite: ${cap} ${cap===1?"evento":"eventos"}${cap<EVR.max?" · Superá niveles de eventos para ganar más lugares":""}</p>`;
     if(use<cap) h+=`<p class="evlim soft">Este nivel usa hasta ${use} ${use===1?"evento":"eventos"}</p>`;
@@ -1915,12 +1949,12 @@ export function boot(hidden?: Record<string, unknown>) {
     if(t.dataset.bk!==undefined){ const i=Number(t.dataset.bk); RB.key=RB.key===i?null:i; RB.act=null; SND.pick(); return renderBench(); }
     if(t.dataset.pkey){ const i=RB.key; if(i==null||!ev[i]) return; return benchSet(()=>{ setSlotKey(i,t.dataset.pkey); RB.key=null; }); }
     if(t.dataset.bact!==undefined){ const v=t.dataset.bact; RB.act=RB.act===v?null:v; RB.key=null; SND.pick(); return renderBench(); }
-    if(t.dataset.ppow){ if(!RB.act) return; const [i,j]=RB.act.split(":").map(Number), p=t.dataset.ppow; if(!ev[i]) return;
+    if(t.dataset.ppow){ if(!RB.act) return; const [i,j]=RB.act.split(":").map(Number), p=t.dataset.ppow; if(!ev[i]||(p!=="x"&&actOwner(i,p)>=0)) return;
       return benchSet(()=>{ if(p==="x") ev[i].body.splice(j,1); else ev[i].body[j]=clone(PW[p].blk); RB.act=null; }); }
     if(t.dataset.bdel!==undefined){ const i=Number(t.dataset.bdel); return benchSet(()=>{ ev.splice(i,1); RB.key=null; RB.act=null; }); } }
   $("rbench").addEventListener("click",benchClick);
   addEventListener("keydown",e=>{ const inB=SCREEN==="rbench", inM=RB.modal&&!!$("rbmSlots"); if((!inB&&!inM)||e.ctrlKey||e.metaKey||e.altKey) return; const c=evKeyOf(e); if(!c) return;
-    if(RB.key!=null&&SAVE.robot.ev[RB.key]){ const i=RB.key; if(keyTaken(i,c,inM?G.evUse:evCap())) return; e.preventDefault(); return benchSet(()=>{ setSlotKey(i,c); RB.key=null; }); }
+    if(RB.key!=null&&SAVE.robot.ev[RB.key]){ const i=RB.key; if(keyTaken(i,c,inM?G.evUse:evCap())||!pickKeys().includes(c)) return; e.preventDefault(); return benchSet(()=>{ setSlotKey(i,c); RB.key=null; }); }
     if(inB&&(SAVE.robot.ev.some((s,i)=>s&&s.key===c&&s.body.length&&i<evCap())||(!!BMAP.tricks&&Object.values(trickReady(SAVE.robot.tricks,BMAP.tricks)).join("").includes(c)))){ e.preventDefault(); if(!e.repeat) benchPress(c); } });
   /* dentro de un nivel: la lista de eventos en una ventana, sin vista previa (el alumno sigue en su nivel) */
   function openRobotModal(slot){ if(!G||!G.ev) return; changed(); RB.modal=true; RB.key=null; RB.act=null;
@@ -1941,7 +1975,7 @@ export function boot(hidden?: Record<string, unknown>) {
       `<button class="rbgo" id="rbOpen">${ICO.robot()}<span>Entrar al taller</span></button></section>`; }
   function openKeyMenu(id,btn){ closeKeyMenu(); G.capture=id;
     const m=document.createElement("div"); m.id="kmenu"; m.setAttribute("role","menu");
-    m.innerHTML=`<p>Elegí una tecla <span>o apretala en el teclado</span></p><div class="kpick">${PICK.map(k=>`<button class="kpb${k==="s"?" wide":""}" data-pick="${k}">${keyLabel(k)}</button>`).join("")}</div>`;
+    m.innerHTML=`<p>Elegí una tecla <span>o apretala en el teclado</span></p><div class="kpick">${pickKeys().map(k=>`<button class="kpb${k==="s"?" wide":""}" data-pick="${k}">${keyLabel(k)}</button>`).join("")}</div>`;
     document.body.appendChild(m);
     const r=btn.getBoundingClientRect(), w=m.offsetWidth, h=m.offsetHeight;
     m.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+"px"; m.style.top=(r.bottom+8+h>innerHeight?Math.max(8,r.top-h-8):r.bottom+8)+"px"; }
@@ -2203,7 +2237,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
     if(!b.classList.contains("ask")){ b.classList.add("ask"); b.innerHTML=ICO.trash("#fff")+"¿Seguro?"; clearT=setTimeout(resetClear,3000); return; }
 
-    Object.keys(G.evs).forEach(k=>{ if(G.evEdit[k]) G.evs[k].body.length=0; }); G.prog.length=0; if(G.ev) G.prog.push({t:"listen"}); G.act.slice().forEach(f=>{ if(G.lock.includes(f)) return; if(G.dyn&&!G.pre.includes(f)) dropSlot(f); else G.funcs[f].length=0; }); if(G.dyn) renderPalette(); SND.trash(); changed(); say("",ICO.drag(),"Programa vacío","Arrastrá bloques para empezar"); };
+    Object.keys(G.evs).forEach(k=>{ if(G.evEdit[k]) G.evs[k].body.length=0; }); G.prog.length=0; if(G.ev&&!G.simple) G.prog.push({t:"listen"}); G.act.slice().forEach(f=>{ if(G.lock.includes(f)) return; if(G.dyn&&!G.pre.includes(f)) dropSlot(f); else G.funcs[f].length=0; }); if(G.dyn) renderPalette(); SND.trash(); changed(); say("",ICO.drag(),"Programa vacío","Arrastrá bloques para empezar"); };
   
   
   
@@ -2239,7 +2273,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
   
   /* ---------- eventos: tras Ir, GENI espera y cada tecla hace la pila de acciones de sus eventos ---------- */
-  const keypadState=()=>{ const el=$("keypad"); if(el) el.classList.toggle("off",!G.listen); };
+  const keypadState=()=>{ const el=$("keypad"); if(el) el.classList.toggle("off",!G.listen&&!G.simple); };
   /* teclas que hay en juego: las del nivel (guiado) o las que el alumno eligió en sus eventos (libre) */
   /* con trucos también van las flechas de los trucos que andan (aunque no tengan evento) */
   const trickKeys=()=>G.map.tricks?Object.values(trickReady(SAVE.robot.tricks,G.map.tricks)).join(""):"";
@@ -2248,7 +2282,10 @@ export function boot(hidden?: Record<string, unknown>) {
   function renderKeypad(){ let el=$("keypad");
     if(!G.ev){ if(el) el.remove(); return; }
     if(!el){ el=document.createElement("div"); el.id="keypad"; $("status").before(el); }
-    el.innerHTML=evKeys().map(k=>`<button class="kpb${k==="s"?" wide":""}" data-k="${k}" aria-label="${KEYNAME[k]||"tecla "+keyLabel(k)}">${keyHTML(k)}</button>`).join("")+(G.map.presses?`<span class="presses" id="presses"></span>`:""); keypadState(); renderPresses(); }
+    /* chicos: botones grandes con lo que hace cada tecla debajo */
+    const lab=k=>{ if(!G.simple) return ""; const e=Object.values(G.evs).find(x=>x.key===k&&x.body.length); return e?`<small class="kpl">${PW[pwOf(e.body[0])].name}</small>`:""; };
+    el.classList.toggle("simple",!!G.simple);
+    el.innerHTML=evKeys().map(k=>`<button class="kpb${k==="s"?" wide":""}" data-k="${k}" aria-label="${KEYNAME[k]||"tecla "+keyLabel(k)}">${keyHTML(k)}${lab(k)}</button>`).join("")+(G.map.presses?`<span class="presses" id="presses"></span>`:""); keypadState(); renderPresses(); }
   /* combos: toques que quedan, al lado de las teclas */
   function renderPresses(){ const el=$("presses"); if(!el||!G||!G.map.presses) return; const n=Math.max(0,G.map.presses-G.pr); el.innerHTML=`Toques que quedan <b>${n}</b>`; el.classList.toggle("low",n<=1); }
   /* una acción de GENI (mover, pintar o bailar) con su animación */
@@ -2262,8 +2299,8 @@ export function boot(hidden?: Record<string, unknown>) {
     G.listen=G.live=false; keypadState(); setBusy(true); setFace(face,60000); SND.fail();
     if(cls){ bot.classList.add(cls); bot.insertAdjacentHTML("beforeend",'<span class="zz" aria-hidden="true"><i>Z</i><i>z</i><i>z</i></span>'); const [x,y]=center(bot); floatText(x,y-30,"¡Uf!","#5F7F96"); }
     setTimeout(()=>{ if(!alive()) return; setBusy(false); resetRobot(); say("warn",icon,title,sub); },RM.matches?ms*.4:ms); }
-  const exhaust=()=>giveUp("cansado","tired",2800,ICO.bat(),"¡GENI se cansó!","Se quedó sin energía · Tocá Ir y buscá el camino más corto hasta cada batería");
-  const noPresses=()=>giveUp("triste",null,1800,ICO.key(),"¡Se acabaron los toques!",`Tenías ${G.map.presses}: hacé que cada tecla rinda más · Cambiá tus combos y tocá Ir`);
+  const exhaust=()=>giveUp("cansado","tired",2800,ICO.bat(),"¡GENI se cansó!",G.simple?"Se quedó sin energía · Apretá una tecla para empezar de nuevo y buscá el camino más corto hasta cada batería":"Se quedó sin energía · Tocá Ir y buscá el camino más corto hasta cada batería");
+  const noPresses=()=>giveUp("triste",null,1800,ICO.key(),"¡Se acabaron los toques!",G.simple?`Tenías ${G.map.presses}: no choques ni des vueltas · Apretá una tecla para empezar de nuevo`:`Tenías ${G.map.presses}: hacé que cada tecla rinda más · Cambiá tus combos y tocá Ir`);
   /* qué pasó con una acción en modo evento. Devuelve true si hay que cortar (ganó, explotó, o se tocó el programa mientras corría).
      Chocar o equivocarse no termina: GENI sigue esperando teclas (se marca el bloque y se avisa). Pasarse del tope de acciones (map.maxAct o MAXACT)
      lo hace explotar, como en los demás niveles */
@@ -2285,7 +2322,10 @@ export function boot(hidden?: Record<string, unknown>) {
     G.kq=(async()=>{ for(let i=0;i<G.prog.length;i++){ if(id!==G.run||!G.live) return; const b=G.prog[i]; light(String(i));
       if(b.t==="listen"){ G.listen=true; keypadState(); SND.add(); say("",ICO.key(),"¡Ahora apretá las teclas!","Usá el teclado o los botones de abajo · Inicio para volver a empezar"); continue; }
       const r=await doAct(b); if(evAfter(r,id,String(i))||r.k!=="ok") return; } })().catch(()=>{}); }
+  /* chicos (G.simple): la primera tecla arranca solo, sin «Ir» (también después de dormirse, quedarse sin toques o al volver a Inicio) */
+  function evGo(){ G.run++; resetRobot(); G.live=G.listen=true; G.pn=0; clearTimeout(G.tkT); G.hold=[]; G.pend=0; G.kq=Promise.resolve(); showTbuf("",null); keypadState(); }
   function keyPress(k){ if(!G||!G.ev||G.busy) return;
+    if(!G.listen&&G.simple&&!G.done) evGo();
     if(!G.listen){ SND.nope(); return G.live&&!G.prog.some(b=>b.t==="listen")
       ?say("warn",ICO.key(),"Los eventos no se escuchan","Poné «escuchar eventos» debajo de «al tocar» y tocá Ir")
       :say("warn",ICO.robot(),"Tocá Ir primero","Después apretá las teclas para mover a GENI"); }
@@ -2703,7 +2743,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
   $("runBtn").onclick=()=>run(false); $("stepBtn").onclick=()=>run(true);
   
-  $("stopBtn").onclick=()=>{ if(G.done) return; stopRun(); $("runBtn").classList.toggle("ready",G.prog.length>0); say("",ICO.robot(),"Listo para empezar","Tocá Ir para probar"); };
+  $("stopBtn").onclick=()=>{ if(G.done) return; stopRun(); $("runBtn").classList.toggle("ready",G.prog.length>0); say("",ICO.robot(),"Listo para empezar",G.simple?"Apretá tus teclas para mover a GENI":"Tocá Ir para probar"); };
   
   $("msg").addEventListener("click",e=>{
   

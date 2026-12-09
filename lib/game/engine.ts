@@ -381,9 +381,12 @@ export function selfTest(){
     /* margin: cuántas acciones sobran sobre la menor energía con la que se puede ganar. Con margen 0 o 1, ir a la batería más cercana no alcanza */
     const okMg=m.margin==null||(!shortest({...m,energy:m.energy-m.margin-1},{...startState(m),en:m.energy-m.margin-1})&&(m.margin>1||!greedyWins(m)));
     const okEn=!m.energy||(!!path&&countB(m.rows)>0&&path.length>m.energy&&okMg);
-    const okPr=!m.presses||(m.tricks?keys.length<=m.presses:(A>1&&play.length<=m.presses&&!!path&&path.length>m.presses*(A-1)));
-    const ok=hasE(m)&&!!path&&sim.k==="win"&&sim.acts===opt&&okNeed&&sim.acts<=(m.maxAct||MAXACT)&&cnt===m.goal&&cnt<=m.max&&best&&okKeys&&okEn&&okPr&&m.tools.includes("k");
-    return {id:m.id,title:m.title,ok,info:`sim:${sim.k} acciones:${sim.acts??"-"} bfs:${path?path.length:"-"} bloques:${cnt}/${m.max}${m.energy?" energía:"+m.energy:""}${m.presses?` toques:${keys.length}/${m.presses}`:""}${okKeys?"":" ✖ teclas/acciones"}${m.margin!=null?" margen:"+m.margin:""}${okEn?"":" ✖ la energía no obliga a recargar o el margen no es el que dice"}${okPr?"":" ✖ no obliga a combinar"}${okNeed?"":" ✖ se gana sin trucos o con los trucos cambiados"}${okTr?"":" ✖ trucos"}`}; }
+    /* toques con una acción por tecla (chicos): no hay combos, el tope deja apretar de más solo 1 a 3 veces */
+    const okPr=!m.presses||(m.tricks?keys.length<=m.presses:A===1?(play.length<m.presses&&m.presses-play.length<=3):(A>1&&play.length<=m.presses&&!!path&&path.length>m.presses*(A-1)));
+    /* chicos: cada acción va en un solo evento (no se puede elegir dos veces la misma) */
+    const pw=sol.flatMap(b=>b.body.map(x=>x.t==="move"?x.dir:x.t)), okUniq=ED.kind!=="chicos"||new Set(pw).size===pw.length;
+    const ok=hasE(m)&&!!path&&sim.k==="win"&&sim.acts===opt&&okNeed&&sim.acts<=(m.maxAct||MAXACT)&&cnt===m.goal&&cnt<=m.max&&best&&okKeys&&okEn&&okPr&&okUniq&&m.tools.includes("k");
+    return {id:m.id,title:m.title,ok,info:`sim:${sim.k} acciones:${sim.acts??"-"} bfs:${path?path.length:"-"} bloques:${cnt}/${m.max}${m.energy?" energía:"+m.energy:""}${m.presses?` toques:${keys.length}/${m.presses}`:""}${okKeys?"":" ✖ teclas/acciones"}${m.margin!=null?" margen:"+m.margin:""}${okEn?"":" ✖ la energía no obliga a recargar o el margen no es el que dice"}${okPr?"":" ✖ toques"}${okUniq?"":" ✖ acción repetida (chicos)"}${okNeed?"":" ✖ se gana sin trucos o con los trucos cambiados"}${okTr?"":" ✖ trucos"}`}; }
   function blockCheck(m){ const {prog:sol,funcs:fn}=parseSolF(m.sol), sim=m.worlds?simulateAll(m,sol,undefined,fn):simulate(m,sol,fn), path=shortest(m,startState(m)), cnt=countProgram(sol,fn)+1, used=m.cls===3?hasCall(sol):hasRepeat(sol);
     const opt=optFor(m,path), lim=limitFor(m,opt), run=maxRun(sol), cond=m.tools.includes("i");
     /* todos los niveles terminan en la estrella: se gana al llegar con todo hecho */
