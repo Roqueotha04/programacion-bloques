@@ -1062,7 +1062,7 @@ export function boot(hidden?: Record<string, unknown>) {
   function startPlay(map){
   
     /* eventos: «escuchar eventos» ya viene puesto la primera vez (se puede sacar) */
-    PROGS[map.id]=PROGS[map.id]||(map.ev&&ED.kind!=="chicos"?[{t:"listen"}]:[]); /* chicos: sin «al tocar» ni «escuchar eventos» (G.simple) */
+    PROGS[map.id]=PROGS[map.id]||(map.ev?[{t:"listen"}]:[]);
     /* funciones: tools «f» (1 función, 2 si el mapa dice fns:2); pre: cuerpos ya armados */
     const fids=(map.tools??"r").includes("f")?(map.fns===2?["A","B"]:["A"]):[];
     if(!FUNCS[map.id]){ FUNCS[map.id]={}; NAMES[map.id]={...(map.names||{})}; fids.forEach(f=>{ FUNCS[map.id][f]=map.pre&&map.pre[f]?parseSol(map.pre[f]):[]; }); } /* names: nombre de las funciones que arma el nivel */
@@ -1080,7 +1080,8 @@ export function boot(hidden?: Record<string, unknown>) {
        prog:PROGS[map.id],funcs:FUNCS[map.id],names:NAMES[map.id],fids,fn:fids.length>0,dyn,act:FST[map.id].act,src:FST[map.id].src,edit:FST[map.id].edit,pre:Object.keys(map.pre&&typeof map.pre==="object"?map.pre:{}),lock:map.lock||[],run:0,busy:false,ctx:null,S,tools,rep:tools.includes("r"),opt,max:limitFor(map,opt),hint:false,
        ev:!!map.ev,free:!!map.ev,capture:null,keys:map.keys?[...map.keys]:[],evs:{},evEdit:{},evUse:0,listen:false,live:false,pn:0,kq:Promise.resolve()}; /* eventos: teclas del nivel, sus bloques (evs), si espera teclas (listen), cuántas acciones hizo (pn), toques usados (pr) y eventos que corrieron (fired) */
     G.pr=0; G.fired=new Set();
-    /* chicos: el nivel de eventos no tiene bloques comunes ni «Ir»: las teclas mueven a GENI enseguida (keyPress → evGo) */
+    /* chicos: el nivel de eventos tiene «al tocar» y «escuchar eventos», pero no los bloques comunes (mover, pintar, bailar) ni «Ir»:
+       con «escuchar eventos» puesto, las teclas mueven a GENI enseguida (keyPress → evGo) */
     G.simple=G.ev&&ED.kind==="chicos";
   
     /* mundos: wm = mapa del mundo que se está jugando, worlds = filas de los mundos de este intento, wi = mundo actual (null si no corre) */
@@ -1370,7 +1371,7 @@ export function boot(hidden?: Record<string, unknown>) {
     if(G.fn){ h+=`<div class="pgroup" id="pg-fn"><h4><i style="background:var(--fn)"></i>Funciones</h4>${G.dyn?addFnHTML(true):""}${G.act.map(f=>blockHTML({t:"call",f},null,true)).join("")}${G.dyn?tbBlkPalHTML():""}</div>`;
       cats+=`<button class="cat" data-g="pg-fn"><i style="background:var(--fn)"></i>Funciones</button>`; }
     /* eventos: arriba de todo el bloque «al apretar» (se le cambia la tecla tocándola) */
-    if(G.simple){ $("pal").innerHTML=`<div class="pgroup" id="pg-evt"><h4><i style="background:var(--evt)"></i>Eventos</h4><p class="evpnote">Tus teclas mueven a GENI. Para cambiar lo que hace cada una:</p><button class="robotpal" data-robot>${ICO.robot()}<span>Mi robot</span></button></div>`;
+    if(G.simple){ $("pal").innerHTML=`<div class="pgroup" id="pg-evt"><h4><i style="background:var(--evt)"></i>Eventos</h4>${blockHTML({t:"listen"},null,true)}<p class="evpnote">Tus teclas mueven a GENI. Para cambiar lo que hace cada una:</p><button class="robotpal" data-robot>${ICO.robot()}<span>Mi robot</span></button></div>`;
       $("cats").innerHTML=`<button class="cat on" data-g="pg-evt"><i style="background:var(--evt)"></i>Eventos</button>`; return; }
     if(G.ev){ h=`<div class="pgroup" id="pg-evt"><h4><i style="background:var(--evt)"></i>Eventos</h4>${blockHTML({t:"listen"},null,true)}<button class="robotpal" data-robot>${ICO.robot()}<span>Mi robot</span></button></div>`+h;
       cats=`<button class="cat on" data-g="pg-evt"><i style="background:var(--evt)"></i>Eventos</button>`+cats.replace('class="cat on"','class="cat"'); }
@@ -1513,7 +1514,6 @@ export function boot(hidden?: Record<string, unknown>) {
   function renderProg(full){
     if(G.py) return renderPy(full);
 
-    if(G.simple){ $("canvas").innerHTML=evsHTML()+`<div class="dropline hidden" id="dropline"></div>`; renderKeypad(); $("goal").classList.add("hidden"); resetClear(); return; }
     const root=G.prog.length?listHTML(G.prog,""):`<div class="rootph">${ICO.drag()}${G.ev?"Lo que hace al empezar":"Arrastrá bloques acá"}</div>`;
 
     $("canvas").innerHTML=`<div class="blk hat"><span>al tocar</span><span class="ic">${ICO.flag("#11986A")}</span></div><div class="list root" data-l="">${root}</div>${fnsHTML()}${mirrorHTML()}`+
@@ -2237,7 +2237,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
     if(!b.classList.contains("ask")){ b.classList.add("ask"); b.innerHTML=ICO.trash("#fff")+"¿Seguro?"; clearT=setTimeout(resetClear,3000); return; }
 
-    Object.keys(G.evs).forEach(k=>{ if(G.evEdit[k]) G.evs[k].body.length=0; }); G.prog.length=0; if(G.ev&&!G.simple) G.prog.push({t:"listen"}); G.act.slice().forEach(f=>{ if(G.lock.includes(f)) return; if(G.dyn&&!G.pre.includes(f)) dropSlot(f); else G.funcs[f].length=0; }); if(G.dyn) renderPalette(); SND.trash(); changed(); say("",ICO.drag(),"Programa vacío","Arrastrá bloques para empezar"); };
+    Object.keys(G.evs).forEach(k=>{ if(G.evEdit[k]) G.evs[k].body.length=0; }); G.prog.length=0; if(G.ev) G.prog.push({t:"listen"}); G.act.slice().forEach(f=>{ if(G.lock.includes(f)) return; if(G.dyn&&!G.pre.includes(f)) dropSlot(f); else G.funcs[f].length=0; }); if(G.dyn) renderPalette(); SND.trash(); changed(); say("",ICO.drag(),"Programa vacío","Arrastrá bloques para empezar"); };
   
   
   
@@ -2322,10 +2322,13 @@ export function boot(hidden?: Record<string, unknown>) {
     G.kq=(async()=>{ for(let i=0;i<G.prog.length;i++){ if(id!==G.run||!G.live) return; const b=G.prog[i]; light(String(i));
       if(b.t==="listen"){ G.listen=true; keypadState(); SND.add(); say("",ICO.key(),"¡Ahora apretá las teclas!","Usá el teclado o los botones de abajo · Inicio para volver a empezar"); continue; }
       const r=await doAct(b); if(evAfter(r,id,String(i))||r.k!=="ok") return; } })().catch(()=>{}); }
-  /* chicos (G.simple): la primera tecla arranca solo, sin «Ir» (también después de dormirse, quedarse sin toques o al volver a Inicio) */
-  function evGo(){ G.run++; resetRobot(); G.live=G.listen=true; G.pn=0; clearTimeout(G.tkT); G.hold=[]; G.pend=0; G.kq=Promise.resolve(); showTbuf("",null); keypadState(); }
+  /* chicos (G.simple): con «escuchar eventos» puesto, la primera tecla arranca sola, sin «Ir» (también después de dormirse, quedarse sin
+     toques o al volver a Inicio). «al tocar» solo puede tener «escuchar eventos» (no hay otros bloques en la paleta) */
+  function evGo(){ G.run++; resetRobot(); G.live=G.listen=true; G.pn=0; clearTimeout(G.tkT); G.hold=[]; G.pend=0; G.kq=Promise.resolve(); showTbuf("",null); keypadState();
+    const i=G.prog.findIndex(b=>b.t==="listen"); if(i>=0) light(String(i)); }
   function keyPress(k){ if(!G||!G.ev||G.busy) return;
-    if(!G.listen&&G.simple&&!G.done) evGo();
+    if(!G.listen&&G.simple&&!G.done){ if(G.prog.some(b=>b.t==="listen")) evGo();
+      else { SND.nope(); return say("warn",ICO.key(),"Los eventos no se escuchan","Arrastrá «escuchar eventos» debajo de «al tocar» y apretá tus teclas"); } }
     if(!G.listen){ SND.nope(); return G.live&&!G.prog.some(b=>b.t==="listen")
       ?say("warn",ICO.key(),"Los eventos no se escuchan","Poné «escuchar eventos» debajo de «al tocar» y tocá Ir")
       :say("warn",ICO.robot(),"Tocá Ir primero","Después apretá las teclas para mover a GENI"); }
