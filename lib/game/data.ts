@@ -885,7 +885,7 @@ export function applyKids(){
      (escalon = derecha + arriba, pinta = derecha + pintar, baila = derecha + bailar) que vuelven nivel tras nivel, así se guardan
      en la «caja de funciones» (SAVE.toolbox, ui.ts) y se vuelven a usar. Sin variables, parámetros ni while.
    - Parte 5 «Funciones»: con bloques (con el espejo: def); al final una función que llama a otra (subida usa escalon, fila usa pinta).
-   - Parte 6 «Portales y llaves» (bloques: pk1–pk3, pk10–pk13, desafío xpk) y parte 7 «Portales y llaves en código» (pk4–pk9, desafío xp1).
+   - Parte 6 «Portales y llaves» (bloques: pk1–pk3, pk14, pk12, desafío xpk) y parte 7 «Portales y llaves en código» (pk4, pk5, pk15, pk16, pk8, desafío xp1).
    - Parte 6.5 «Funciones con repetir» (extra): funciones con repetir adentro, llamadas desde un repetir, y que llaman a otras (fa1–fa8).
    - Parte 6.7 «Recursión» (extra): una función que se llama a sí misma hasta la estrella (req "rec", fr1–fr6).
    El bloque repetir se escribe repetir(n): (tipo pseudocódigo, no for i in range(n):, aunque el for también se entiende).
@@ -933,11 +933,10 @@ export const PY_GROUPS=[
  {id:"PK",part:5,blocks:true,cls:3,tools:"pbf",strict:true,title:"Funciones y colores",sub:"pinta y baila",need:4,c:"#8B6CF0",l:"#E6DFFF"},
  {id:"PM",part:5,blocks:true,cls:3,tools:"pbf",strict:true,title:"Una llama a otra",sub:"funciones que usan las de tu caja",need:8,c:"#C026D3",l:"#FAE1FD"},
  {id:"PG",part:6,blocks:true,cls:3,tools:"pbf",strict:true,title:"Portales y llaves",sub:"pisás un portal y salís por el otro · la llave abre la puerta",need:0,c:"#06B6D4",l:"#CFF6FC"},
- {id:"PV",part:6,blocks:true,cls:3,tools:"pbf",strict:true,title:"Ir a buscar la llave",sub:"pinta y baila entre portales y puertas",need:4,c:"#F5B800",l:"#FFF3C4"},
- {id:"PW",part:6,blocks:true,cls:3,tools:"pbf",strict:true,title:"Una llama a otra",sub:"subida y fila de un portal al otro",need:8,c:"#C026D3",l:"#FAE1FD"},
+ {id:"PW",part:6,blocks:true,cls:3,tools:"pbf",strict:true,title:"Una llama a otra",sub:"subida: escalon tres veces",need:8,c:"#C026D3",l:"#FAE1FD"},
  {id:"PB",part:7,tools:"rf",title:"Completá y llamá",sub:"escalon() salta de un portal al otro",need:0,c:"#3776AB",l:"#DCE9F7"},
- {id:"PC",part:7,tools:"rfpb",strict:true,title:"La llave del otro lado",sub:"pinta() y baila() escritas por vos (o de tu caja)",need:4,c:"#F5B800",l:"#FFF3C4"},
- {id:"PD",part:7,tools:"rfpb",strict:true,title:"Una llama a otra",sub:"subida() y fila() entre portales y puertas",need:8,c:"#C99400",l:"#FFF4C7"},
+ {id:"PC",part:7,tools:"rfpb",strict:true,title:"Tu función",sub:"pinta() escrita por vos (o de tu caja)",need:4,c:"#F5B800",l:"#FFF3C4"},
+ {id:"PD",part:7,tools:"rfpb",strict:true,title:"Una llama a otra",sub:"subida() usa a escalon()",need:8,c:"#C99400",l:"#FFF4C7"},
  {id:"FA",part:6.5,tools:"rfpb",strict:true,title:"El repetir adentro",sub:"una función con repetir, llamada desde un repetir",need:0,c:"#0F766E",l:"#CCF2EC"},
  {id:"FB",part:6.5,tools:"rfpb",strict:true,title:"Para pensar",sub:"varias funciones que se llaman entre ellas",need:6,c:"#B91C1C",l:"#FFD9D9"},
  {id:"FR",part:6.7,tools:"rfpb",strict:true,title:"Se llama a sí misma",sub:"la función se repite sola hasta la estrella",need:0,c:"#7C3AED",l:"#EDE4FF"},
@@ -1039,12 +1038,12 @@ export const PY_MISSIONS=[
   tip:["La función que baila","Igual que pinta, pero bailando: armá baila y guardala en tu caja"]},
  {id:"pf4",grp:"PK",title:"Pintar y bailar",max:12,fns:2,rows:["########","RXVXVXVE","########"],sol:"A=(r p); B=(r b); A B A B A B r",
   tip:["Dos funciones de tu caja","Este nivel deja 2 funciones: usá pinta y baila"]},
- {id:"pf6",grp:"PM",title:"Una llama a otra",max:10,fns:2,rows:["########E","#######..","######..#","###....##","##..#####","#..######","R.#######"],sol:"A=(r u); B=(A A A); B r r B",
+ {id:"pf6",grp:"PM",title:"Una llama a otra",max:11,fns:2,rows:["########E","#######..","######..#","###....##","##..#####","#..######","R.#######"],sol:"A=(r u); B=(A A A); B r r B",
   tip:["Una función puede llamar a otra","Usá escalon de tu caja y armá subida: escalon tres veces"]},
  {id:"pf7",grp:"PM",title:"Filas rojas",max:11,fns:2,rows:["RXXX###","###.###","###.XXX","######E"],sol:"A=(r p); B=(A A A); B d d B d",
   tip:["Una fila es pinta tres veces","Usá pinta de tu caja y armá fila, que la llama"]},
  /* Parte 6 «Portales y llaves»: las funciones de la parte 5 (escalon, pinta, baila, subida, fila) en mapas con portales (O, U: pisás uno y
-    salís por el otro) y llaves (k, j: se agarran al pasar y abren su puerta K, J). Parte 6 con bloques (PG, PV, PW) y parte 7 escritas (pk4–pk9).
+    salís por el otro) y llaves (k, j: se agarran al pasar y abren su puerta K, J). Parte 6 con bloques (PG, PW) y parte 7 escritas (PB, PC, PD). Niveles simples: el camino es uno solo
     Los py2–py8 de antes (los mapas de la parte 5, escritos) se sacaron */
  {id:"pk1",grp:"PG",title:"El portal",max:11,rows:["###O#####E","##..####..","#..####..#","R.##O...##"],sol:"A=(r u); A A A r r A A A",
   tip:["¡Portales!","Pisá el portal azul y salís por el otro · escalon ya está en tu caja: Agregar función → Usar"]},
@@ -1052,14 +1051,10 @@ export const PY_MISSIONS=[
   tip:["La fila sigue del otro lado","pinta (derecha y pintar) sirve antes y después del portal"]},
  {id:"pk3",grp:"PG",title:"La llave",max:10,rows:["###kO###E","##..###..","#..###..#","R.###OK##"],sol:"A=(r u); A A A r A A A",
   tip:["La llave abre la puerta","Arriba de la escalera está la llave: GENI la agarra al pasar · Sin llave, la puerta es una pared"]},
- {id:"pk10",grp:"PV",title:"La llave rosa",max:12,rows:["RVVjVU","######","UJVVE#"],sol:"A=(r b); A A r A r r A A r",
-  tip:["La llave rosa abre la puerta rosa","Usá baila de tu caja · Donde no hay verde, un paso suelto"]},
- {id:"pk11",grp:"PV",title:"Ida y vuelta",max:14,rows:["RXXXOKXXXE","##########","####Ok####"],sol:"A=(r p); A A A r r l r A A A r",
-  tip:["Ir a buscar la llave","El portal te lleva a la llave · Para volver, pisá otra vez el portal"]},
+ {id:"pk14",grp:"PG",title:"La puerta",max:12,rows:["##########","RXXkXXKXXE","##########"],sol:"A=(r p); A A r A A r A A r",
+  tip:["La llave está en el camino","GENI la agarra al pasar y la puerta se abre · Donde no hay roja, un paso suelto"]},
  {id:"pk12",grp:"PW",title:"Subida con llave",max:9,fns:2,rows:["###kO###E","##..###..","#..###..#","R.###OK##"],sol:"A=(r u); B=(A A A); B r B",
   tip:["Una función puede llamar a otra","Usá escalon de tu caja y armá subida: escalon tres veces"]},
- {id:"pk13",grp:"PW",title:"Tres filas",max:14,fns:2,rows:["RXXXkU","######","UXXXKO","######","OXXXE#"],sol:"A=(r p); B=(A A A); B r r B r r B r",
-  tip:["Tres filas, tres zonas","Usá pinta de tu caja y armá fila, que la llama"]},
  {id:"pk4",grp:"PB",title:"Completá la función",goal:10,req:["def"],rows:["##O####","#..###E","R.###..","####..#","###O.##"],
   pre:pprog(pdef("escalon","derecha()","___"),pdef("main","escalon()","escalon()","___","escalon()","escalon()")),
   sol:pprog(pdef("escalon","derecha()","arriba()"),pdef("main","escalon()","escalon()","escalon()","escalon()","escalon()")),
@@ -1068,19 +1063,16 @@ export const PY_MISSIONS=[
   pre:pprog(pdef("escalon","derecha()","arriba()"),pdef("main","...")),
   sol:pprog(pdef("escalon","derecha()","arriba()"),pdef("main","escalon()","escalon()","escalon()","derecha()","derecha()","escalon()","escalon()","escalon()")),
   tip:["El mapa del portal, escrito","escalon() ya está: adentro de main() llamala, una orden por línea"]},
- {id:"pk6",grp:"PC",title:"La llave del otro lado",goal:16,req:["def"],rows:["RXXXOKXXXE","##########","####Ok####"],pre:MAIN0,
-  sol:pprog(pdef("pinta","derecha()","pintar()"),pdef("main","pinta()","pinta()","pinta()","derecha()","derecha()","izquierda()","derecha()","pinta()","pinta()","pinta()","derecha()")),
-  tip:["Ir a buscar la llave","El portal te lleva a la llave · Para volver, pisá otra vez el portal · Usá pinta de tu caja (o escribila)"]},
- {id:"pk7",grp:"PC",title:"La llave rosa",goal:14,req:["def"],rows:["RVVjVU","######","UJVVE#"],pre:MAIN0,
-  sol:pprog(pdef("baila","derecha()","bailar()"),pdef("main","baila()","baila()","derecha()","baila()","derecha()","derecha()","baila()","baila()","derecha()")),
-  tip:["La llave rosa abre la puerta rosa","baila() de tu caja · Donde no hay verde, un paso suelto"]},
+ {id:"pk15",grp:"PC",title:"La puerta, escrita",goal:14,req:["def"],rows:["##########","RXXkXXKXXE","##########"],pre:MAIN0,
+  sol:pprog(pdef("pinta","derecha()","pintar()"),pdef("main","pinta()","pinta()","derecha()","pinta()","pinta()","derecha()","pinta()","pinta()","derecha()")),
+  tip:["Tu función, en Python","Escribí def pinta(): arriba de main… o tocá «Mi caja» y usá la que ya guardaste"]},
+ {id:"pk16",grp:"PC",title:"Del otro lado, escrito",goal:13,req:["def"],rows:["RXXXO","#####","OXXXE"],pre:MAIN0,
+  sol:pprog(pdef("pinta","derecha()","pintar()"),pdef("main","pinta()","pinta()","pinta()","derecha()","pinta()","pinta()","pinta()","derecha()")),
+  tip:["La fila sigue del otro lado","pinta() antes y después del portal"]},
  {id:"pk8",grp:"PD",title:"Una llama a otra",goal:12,req:["def2"],rows:["###kO###E","##..###..","#..###..#","R.###OK##"],
   pre:pprog(pdef("escalon","derecha()","arriba()"),pdef("subida","escalon()","escalon()","___"),pdef("main","subida()","___","subida()")),
   sol:pprog(pdef("escalon","derecha()","arriba()"),pdef("subida","escalon()","escalon()","escalon()"),pdef("main","subida()","derecha()","subida()")),
   tip:["Una función puede llamar a otra","subida() usa a escalon(): por eso escalon() va más arriba · Es el mapa de la llave"]},
- {id:"pk9",grp:"PD",title:"Tres filas",goal:17,req:["def2"],rows:["RXXXkU","######","UXXXKO","######","OXXXE#"],pre:MAIN0,
-  sol:pprog(pdef("pinta","derecha()","pintar()"),pdef("fila","pinta()","pinta()","pinta()"),pdef("main","fila()","derecha()","derecha()","fila()","derecha()","derecha()","fila()","derecha()")),
-  tip:["Una llama a otra","pinta() (de tu caja), después fila() que la usa, al final main()"]},
  /* Parte 6.5 «Funciones con repetir» (extra, sin desafío): un repetir adentro de la función y la función llamada desde un repetir.
     Se escriben o se arman con «Elegir». Mapas sacados de la solución (solo el camino abierto) */
  {id:"fa1",grp:"FA",title:"El repetir adentro",goal:8,req:["def","for"],rows:["#########E","######....","###....###","R...######"],
@@ -1147,11 +1139,11 @@ export const PY_CHALLENGES=[
  {id:"xpk",part:6,blocks:true,cls:3,tools:"pbf",strict:true,title:"Desafío de portales y llaves",t3:150,t2:240,levels:[
    {title:"El portal naranja",max:8,rows:["##U#####","#..####E","R.####..","#####..#","####U.##"],sol:"A=(r u); A A A A A"},
    {title:"La puerta dorada",max:13,rows:["RXXXkO","######","OKXXXE"],sol:"A=(r p); A A A r r r A A A r"},
-   {title:"Ida y vuelta",max:14,rows:["RVVVUJVVVE","##########","####jU####"],sol:"A=(r b); A A A r l r r A A A r"}]},
+   {title:"Pasillo bailarín",max:12,rows:["##########","RVVkVVKVVE","##########"],sol:"A=(r b); A A r A A r A A r"}]},
  {id:"xp1",part:7,tools:"rfpb",strict:true,title:"Desafío de portales y llaves en código",t3:300,t2:480,levels:[
    {title:"El portal naranja",rows:["##U#####","#..####E","R.####..","#####..#","####U.##"],pre:MAIN0,sol:pprog(pdef("escalon","derecha()","arriba()"),pdef("main","escalon()","escalon()","escalon()","escalon()","escalon()"))},
    {title:"La puerta dorada",rows:["RXXXkO","######","OKXXXE"],pre:MAIN0,sol:pprog(pdef("pinta","derecha()","pintar()"),pdef("main","pinta()","pinta()","pinta()","derecha()","derecha()","derecha()","pinta()","pinta()","pinta()","derecha()"))},
-   {title:"Ida y vuelta",rows:["RVVVUJVVVE","##########","####jU####"],pre:MAIN0,sol:pprog(pdef("baila","derecha()","bailar()"),pdef("main","baila()","baila()","baila()","derecha()","izquierda()","derecha()","derecha()","baila()","baila()","baila()","derecha()"))}]}];
+   {title:"Pasillo bailarín",rows:["##########","RVVkVVKVVE","##########"],pre:MAIN0,sol:pprog(pdef("baila","derecha()","bailar()"),pdef("main","baila()","baila()","derecha()","baila()","baila()","derecha()","baila()","baila()","derecha()"))}]}];
 /* ===== Python: Condicionales (mundo 2) (inicio) =====
    El si en el código de Python va en español y muy simple: «si color == roja:» y «sino:» (sin comillas; if / else dan error).
    Sin «sino si»: el tercer camino es un si adentro del sino. Partes (los números son el orden del menú; Funciones pasó de 3–5.5 a 5–7.5):
