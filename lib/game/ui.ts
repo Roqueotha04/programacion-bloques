@@ -1492,7 +1492,7 @@ export function boot(hidden?: Record<string, unknown>) {
       if(tool) btns+=G.edit[f]?`<button class="fbtn ok" data-fdone="${f}" title="Guardar los cambios en tu caja">Listo</button>`:`<button class="fbtn edit" data-fedit="${f}" title="Para cambiarla hay que editarla">Editar</button>`;
       else btns+=`<button class="fbtn save" data-fsave="${f}" title="Guardar esta función en tu caja: la podés usar en los otros niveles">${ICO.tbox("#fff")}<span>Guardar en mi caja</span></button>`;
       if(!G.pre.includes(f)) btns+=`<button class="fbtn del" data-fdel="${f}" title="Sacar esta función del nivel">${ICO.trash("#fff")}<span>Quitar</span></button>`; }
-    return `<div class="rep fnbox${lk?" lock":""}${tool&&!G.edit[f]?" tool":""}${tool&&G.edit[f]?" editing":""}" data-fn="${f}"><div class="rtop"><span class="ic">ƒ</span><input class="fname" data-fname="${f}" maxlength="14" value="${escH(G.names[f]||"")}" placeholder="Función ${f}" aria-label="Nombre de la función ${f}"${lk||tool?" disabled":""}>`+
+    return `<div class="rep fnbox${lk?" lock":""}${tool&&!G.edit[f]?" fromtb":""}${tool&&G.edit[f]?" editing":""}" data-fn="${f}"><div class="rtop"><span class="ic">ƒ</span><input class="fname" data-fname="${f}" maxlength="14" value="${escH(G.names[f]||"")}" placeholder="Función ${f}" aria-label="Nombre de la función ${f}"${lk||tool?" disabled":""}>`+
       (G.dyn?`<span class="fnn">${nb} ${nb===1?"bloque":"bloques"}</span>`:"")+(fix?`<span class="lk">${ICO.lock("#fff")}</span>`:lk?`<span class="lk" title="Es una función de tu caja: tocá Editar para cambiarla">${ICO.lock("#fff")}</span>`:"")+
       (btns?`<span class="fbtns">${btns}</span>`:"")+`</div>`+
       `<div class="mouth"><div class="arm"></div><div class="slot list" data-l="${f}:">${G.funcs[f].length?listHTML(G.funcs[f],f+":"):'<div class="ph"></div>'}</div></div><div class="rbot"></div></div>`; }
@@ -1588,7 +1588,7 @@ export function boot(hidden?: Record<string, unknown>) {
     box.innerHTML=`<div class="blk hat"><span>al tocar</span><span class="ic">${ICO.flag("#11986A")}</span></div><div class="list root">${pyListHTML(rest)}</div>`+
       (defs.length||libUsed.length?`<div class="fns"><h5>Funciones</h5>${defs.map(d=>`<div class="rep fnbox" data-ln="${d.ln}"><div class="rtop"><span class="ic">ƒ</span><span class="fnm">${escH(d.name)}(${escH(d.params.join(", "))})</span>${G.tb&&d.name!=="main"?`<span class="fbtns">${defSaveBtn(d.name,dm)}</span>`:""}</div>`+
         `<div class="mouth"><div class="arm"></div><div class="slot list">${pyListHTML(d.body)}</div></div><div class="rbot"></div></div>`).join("")}`+
-        libUsed.map(t=>`<div class="rep fnbox tool lock"><div class="rtop"><span class="ic">ƒ</span><span class="fnm">${escH(t.name)}()</span><span class="fnn">de tu caja</span></div>`+
+        libUsed.map(t=>`<div class="rep fnbox fromtb lock"><div class="rtop"><span class="ic">ƒ</span><span class="fnm">${escH(t.name)}()</span><span class="fnn">de tu caja</span></div>`+
         `<div class="mouth"><div class="arm"></div><div class="slot list">${listHTML(t.body,"")}</div></div><div class="rbot"></div></div>`).join("")+`</div>`:"");
     if(G.pyBlocksLn) pyMarkBlock(G.pyBlocksLn.ln,G.pyBlocksLn.cls);
     pyDefBtns(r,code); renderTbPal(); }
