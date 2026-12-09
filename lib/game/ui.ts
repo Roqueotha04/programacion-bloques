@@ -1702,7 +1702,7 @@ export function boot(hidden?: Record<string, unknown>) {
       (r.k==="def"?`<span class="pickctl"><button data-pick-add title="Agregar una línea abajo" aria-label="Agregar una línea abajo">＋</button></span>`:"")+`</div>`;
     const T_=G.tools, cur=r.k==="call"?"call:"+r.name:r.k;
     let ks=r.k==="hole"?pickOpt("hole","— elegí —","hole"):r.k==="raw"?pickOpt("raw",r.t,"raw"):"";
-    for(const [g,items] of PICK_KINDS){ const its=items.filter(([k, ,t])=>hasTool(t)||k===r.k); if(its.length) ks+=`<optgroup label="${g}">${its.map(([k,lab])=>pickOpt(k,lab,cur)).join("")}</optgroup>`; }
+    for(const [g,items] of PICK_KINDS){ const its=items.filter(([k, ,t])=>hasTool(t)||k===r.k); if(its.length) ks+=`<optgroup label="${g}">${its.map(([k,lab])=>pickOpt(k,k==="def"&&cur==="def"?"def":lab,cur)).join("")}</optgroup>`; }
     const calls=N.fns.map(f=>f.name); if(r.k==="call"&&!calls.includes(r.name)) calls.push(r.name);
     if(calls.length) ks+=`<optgroup label="Tus funciones">${calls.map(n=>{ const fd=N.fns.find(x=>x.name===n); return pickOpt("call:"+n,`${n}(${fd&&fd.p?"…":""})`,cur); }).join("")}</optgroup>`;
     const fs=(k,html,lab)=>`<select class="pickf" data-pick-f="${k}" aria-label="${lab}">${html}</select>`;
@@ -1710,19 +1710,20 @@ export function boot(hidden?: Record<string, unknown>) {
     const w=t=>`<span class="pickw">${t}</span>`, others=N.vars.filter(v=>v!==r.name);
     let f="";
     if(r.k==="rep") f=w("veces")+fs("n",pickVals(r.n,1,10,N.vars),"Cuántas veces");
-    else if(r.k==="def") f=w("nombre")+fi("name",r.name,"nombre","Nombre de la función")+(T_.includes("v")||r.p?w("parámetro")+fi("p",r.p,"ninguno","Parámetro"):"");
+    else if(r.k==="def"){ const sp=t=>`<span class="pickcol">${t}</span>`; /* una sola línea, como se escribe: def [nombre]( [parámetro] ): */
+      f=fi("name",r.name,"nombre","Nombre de la función")+(T_.includes("v")||r.p?sp("(")+fi("p",r.p,"","Parámetro (puede quedar vacío)")+sp("):"):sp("():")); }
     else if(r.k==="call"){ const fd=N.fns.find(x=>x.name===r.name); if(fd&&fd.p||r.a) f=w(escH(fd&&fd.p||"valor"))+fs("a",pickVals(r.a||"___",1,10,N.vars),"Valor"); }
     else if(r.k==="set") f=w("variable")+fi("name",r.name,"nombre","Nombre de la variable")+w("vale")+fs("v",pickVals(r.v,0,10,others),"Valor");
     else if(r.k==="inc") f=w("variable")+fi("name",r.name,"nombre","Nombre de la variable")+w("suma")+fs("n",pickVals(r.n,1,5,others),"Cuánto suma");
     else if(r.k==="ifc") f=fs("col",pickCols.map(c=>pickOpt(c,c,r.col)).join(""),"Color")+`<span class="pickcol">:</span>`; /* una sola línea: si color == [roja] : */
     else if(r.k==="while"||r.k==="if"){ const cs=pickQs().flatMap(q=>["not "+q,q]); if(!cs.includes(r.c)) cs.unshift(r.c);
       f=fs("c",cs.map(c=>pickOpt(c,c+"()",r.c)).join(""),"Pregunta"); }
-    const out=f&&r.k!=="ifc"?`<code class="pickout">${pyHTML(l.t)}</code>`:r.com?`<code class="pickout">${pyHTML(r.com)}</code>`:"";
+    const out=f&&r.k!=="ifc"&&r.k!=="def"?`<code class="pickout">${pyHTML(l.t)}</code>`:r.com?`<code class="pickout">${pyHTML(r.com)}</code>`:"";
     const [lo,hi]=pickRange(L,i);
     const ctl=`<span class="pickctl"><button data-pick-ind="-1" title="Menos sangría: sale del bloque" aria-label="Menos sangría"${l.ind>lo?"":" disabled"}>←</button>`+
       `<button data-pick-ind="1" title="Más sangría: entra al bloque" aria-label="Más sangría"${l.ind<hi?"":" disabled"}>→</button>`+
       `<button data-pick-add title="Agregar una línea abajo" aria-label="Agregar una línea abajo">＋</button><button data-pick-del title="Borrar la línea" aria-label="Borrar la línea">✕</button></span>`;
-    return `<div class="pickrow${r.k==="hole"?" hole":""}${r.k==="ifc"?" pkone":""}${G.pkSel===i?" sel":""}" data-ln="${ln}" data-i="${i}">${num}${pad}<span class="pickmain">`+
+    return `<div class="pickrow${r.k==="hole"?" hole":""}${r.k==="ifc"?" pkone":r.k==="def"?" pkone pkdef":""}${G.pkSel===i?" sel":""}" data-ln="${ln}" data-i="${i}">${num}${pad}<span class="pickmain">`+
       `<select class="pickk" data-pick-k aria-label="Orden de la línea ${ln}">${ks}</select>${f}${out}</span>${ctl}</div>`; }
   function pickRender(){ const box=$("pickrows"); if(!box) return; const L=pickLines(), N=pickNames(L);
     box.innerHTML=(G.pickOnly?"":`<button class="pickadd" data-pick-add>＋ Agregar una línea arriba de todo</button>`)+(B=>L.map((_,i)=>pickRowHTML(L,i,N,B)).join(""))(pickBars(L));

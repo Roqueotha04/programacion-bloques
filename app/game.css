@@ -752,6 +752,15 @@ body[data-world="ev"][data-scr="menu"] .card{ border-radius:26px 8px 26px 8px; }
 .pickrow.pkone .pickmain{ flex-wrap:nowrap; }
 .pickrow.pkone .pickk{ min-width:0; }
 .pickcol{ font-size:16px; font-weight:800; color:var(--navy); }
+/* def en una línea, como se escribe: [def] mi_funcion(): — el nombre se lee como código y se escribe encima */
+.pickrow.pkdef .pickmain{ gap:0; }
+.pickrow.pkdef .pickk{ margin-right:8px; color:#A626A4; font-weight:700; }
+.pickrow.pkdef .pickf.name{ font-family:var(--mono); font-size:15px; font-weight:600; color:#C2410C; padding:3px 4px; border:0; border-bottom:2px dashed #F3B48A;
+  border-radius:4px 4px 0 0; background:transparent; width:9.5em; field-sizing:content; min-width:4ch; }
+.pickrow.pkdef .pickf.name:hover{ background:#FFF4EC; }
+.pickrow.pkdef .pickf.name:focus{ background:#FFF4EC; border-bottom-color:#C2410C; box-shadow:none; }
+.pickrow.pkdef .pickf.name::placeholder{ color:#E8B896; }
+.pickrow.pkdef .pickcol{ font-family:var(--mono); font-size:15px; font-weight:600; color:var(--navy); }
 .pickrow.fix code{ padding:0 4px; color:#1E3A5F; white-space:pre; }
 .pickmain{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; flex:1; min-width:0; }
 .pickk,.pickf{ font:inherit; font-size:15px; font-weight:600; color:var(--navy); padding:4px 8px; border-radius:9px; border:1.5px solid var(--line2); background:#fff; max-width:100%; }
