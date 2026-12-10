@@ -16,15 +16,18 @@ export const NORMAL_WORLDS=[
  {id:2,theme:"opt",title:"Optimización",sub:"menos bloques: repetir y funciones",c:"#FF9A2E",l:"#FFE2C2",parts:[4,4.5,5,5.5]},
  {id:3,theme:"cond",title:"Condicionales",sub:"el robot mira el mapa y decide solo",c:"#0EA5A4",l:"#CCF5F0",parts:[6,7,7.5,8,8.5]},
  {id:4,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[9,10,11,11.5,11.7]},
- {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#C026D3",l:"#FAE8FF",parts:[12,13,14],lock:true},
+ {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#C026D3",l:"#FAE8FF",parts:[12,13,14,15],lock:true},
  {...REP_WORLD,parts:[21,22,23,23.5,24]}
 ];
-/* parte del mundo «Tu mundo»: no tiene niveles ni grupos, su card abre el estudio de niveles (ui.ts, openStudio). Es la misma en las tres ediciones.
+/* partes del mundo «Tu mundo»: no tienen niveles ni grupos, su card abre el estudio de niveles (ui.ts, openStudio). Son las mismas en las tres ediciones.
+   14 «Mi primer nivel» (studio:"one"): un solo nivel, el que dibujaron en la hoja (SAVE.studio[0]).
+   15 «Mi mundo» (studio:"world"): se abre al ganar el primer nivel (SAVE.studioWorld) y tiene hasta 5 niveles más (SAVE.studio[1..5]).
    El mundo arranca con lock (cerrado para los alumnos; ?profe lo abre): se le saca cuando estén listos los repasos */
-export const STUDIO_PART={id:14,title:"Mi nivel",sub:"creá hasta 5 niveles: elegí cómo se resuelven y sus límites",c:"#A855F7",l:"#F3E8FF",after:[13],studio:true,icon:"pencil"};
+export const STUDIO_PART={id:14,title:"Mi primer nivel",sub:"pasá a la compu el nivel que dibujaste en la hoja y ganalo",c:"#A855F7",l:"#F3E8FF",after:[13],studio:"one",icon:"pencil"};
+export const STUDIO_WORLD_PART={id:15,title:"Mi mundo",sub:"armá una parte completa: hasta 5 niveles, elegí cómo se resuelven y sus límites",c:"#EC4899",l:"#FCE7F3",after:[14],studio:"world",icon:"star"};
 /* repasos del mundo «Tu mundo» (partes 12 y 13): niveles de otras partes copiados con ids nuevos, de dificultad media (de los avanzados y
-   los más largos de cada tema, sin funciones), para repasar todo antes de crear. Cada lista es [parte 12, parte 13]: 10 y 10 (chicos 8 y 8).
-   Normal: tm13–tm32 · Chicos: tk11–tk26 · Python: tp13–tp32 (las estrellas se guardan por id; tm1–tm12, tk1–tk10 y tp1–tp12 eran los
+   los más largos de cada tema, sin funciones), para repasar todo antes de crear. Cada lista es [parte 12, parte 13]: 10 y 9 (chicos 8 y 8; el Zigzag, cd18, se sacó).
+   Normal: tm13–tm31 · Chicos: tk11–tk26 · Python: tp13–tp31 (tm32 y tp32 eran el Zigzag) (las estrellas se guardan por id; tm1–tm12, tk1–tk10 y tp1–tp12 eran los
    repasos fáciles de antes y no se vuelven a usar). Para cambiar un repaso se cambia el id original */
 export const REVIEW_PARTS=[
  {id:12,title:"Repaso",sub:"lo más largo de cada tema: secuencia, pincel, portales, llaves y si",c:"#22D3EE",l:"#CFFAFE",after:[],icon:"blocks"},
@@ -40,13 +43,13 @@ function reviewLevels(pool,list,grp,part){
 const revList=(pre,n,ids)=>ids.map((src,i)=>[pre+(n+i),src]);
 export const REVIEW_NORMAL=[
  revList("tm",13,["c2","h5","w2","pt6","ll6","pl4","e1","ra2","cv6","cm5"]),
- revList("tm",23,["ra4","ra6","ra7|Recorrido con repetir","ll7","ge2","ca6","ca7","cm6","cd9","cd18"])];
+ revList("tm",23,["ra4","ra6","ra7|Recorrido con repetir","ll7","ge2","ca6","ca7","cm6","cd9"])];
 export const REVIEW_KIDS=[
  revList("tk",11,["c1","h5","m3","w2","pt5","pt6","ll5","ll6"]),
  revList("tk",19,["f2","r4","r5","ge1","pt7","ll7","pl4","ge2"])];
 export const REVIEW_PY=[
  revList("tp",13,["pr1","pr3","pc6","pw4","pw5","pcv6","pcm5","psi7","psn5","ll6"]),
- revList("tp",23,["pr4","pr5","pw7","pw8","pe1","pe4","pca6","pca7","pcd9","pcd18"])];
+ revList("tp",23,["pr4","pr5","pw7","pw8","pe1","pe4","pca6","pca7","pcd9"])];
 /* niveles de portales y llaves que usa un repaso (salen de KIDS_PARTS en el juego normal y en Python) */
 const revKidsIds=lists=>lists.flat().map(x=>x[1].split("|")[0]).filter(id=>/^(pt|ll|pl|ge)\d/.test(id));
 export const PARTS=[
@@ -523,7 +526,7 @@ export const KIDS_EV={
 /* ===== Eventos (fin) ===== */
 /* orden: por número de parte (Secuencia, Pintar, Bailar, Repetir, Funciones, Si, Si avanzado, Si no); el sort es estable */
 const byPart=(a,b)=>a.part-b.part;
-PARTS.push({...STUDIO_PART});
+PARTS.push({...STUDIO_PART},{...STUDIO_WORLD_PART});
 PARTS.sort((a,b)=>a.id-b.id); GROUPS.sort(byPart); MISSIONS.sort(byPart);
 function numberMissions(){ PARTS.forEach(p=>MISSIONS.filter(m=>m.part===p.id).forEach((m,i)=>m.num=i+1)); } /* numeración dentro de cada parte */
 numberMissions();
@@ -834,7 +837,7 @@ export const KIDS_WORLDS=[
  {id:2,theme:"opt",title:"Optimización",sub:"menos bloques con repetir",c:"#FF9A2E",l:"#FFE2C2",parts:[4]},
  {id:3,theme:"portal",title:"Portales",sub:"portales, llaves y puertas",c:"#06B6D4",l:"#CFF6FC",parts:[5,6,6.5]},
  {id:4,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[9,10,11]},
- {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#C026D3",l:"#FAE8FF",parts:[12,13,14],lock:true},
+ {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#C026D3",l:"#FAE8FF",parts:[12,13,14,15],lock:true},
  {...REP_WORLD,parts:[21,22,23,23.5,24]}];
 export const KIDS={missions:["a3","a4","b1","b2","b3","c1","h1","h2","h3","h4","h5","l1","l2","m1","m2","m3","w1","w2","d1","d2","d3","d4","f2","r2","r4","r5"],need:{B:4,C:10,H:0,F:8,R:10},extra:30};
 /* edición activa: "normal", "chicos" (applyKids) o "python" (applyPython). selfTest la mira para sus reglas */
@@ -1257,7 +1260,7 @@ export const PY_WORLDS=[
  {id:2,theme:"cond",title:"Condicionales",sub:"si color == roja: GENI mira la celda y decide",c:"#0EA5A4",l:"#CCF5F0",parts:[3,3.5,3.7,4,4.5,4.7]},
  {id:3,theme:"opt",title:"Funciones",sub:"def: guardá tus funciones en tu caja y volvé a usarlas",c:"#5B6CF0",l:"#E3E6FF",parts:[5,6,7,6.5,6.7],lock:true},
  {id:4,theme:"ev",title:"Eventos",sub:"el robot reacciona a las teclas",c:"#8B5CF6",l:"#E9DEFF",parts:[],lock:true},
- {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#C026D3",l:"#FAE8FF",parts:[12,13,14],lock:true},
+ {id:5,theme:"studio",title:"Tu mundo",sub:"creá tus propios niveles",c:"#C026D3",l:"#FAE8FF",parts:[12,13,14,15],lock:true},
  {...REP_WORLD,parts:[21,22,24]}];
 /* mundo de repaso en Python: los mapas del repaso del juego normal escritos en código (ids q + id). La sol sale de la de bloques (pySol);
    goal = sus líneas; req = for (for2 si hay un repetir adentro de otro), if y else según lo que use. Se escriben o se arman con «Elegir» */
@@ -1282,7 +1285,7 @@ function pyRepLevels(){ return Object.entries(PY_REP.from).flatMap(([grp,ids])=>
 export function applyPython(){
   ED.kind="python";
   const put=(arr,items)=>arr.splice(0,arr.length,...items);
-  put(PARTS,[...PY_PARTS,...REVIEW_PARTS.map(p=>({...p})),{...STUDIO_PART}]); put(GROUPS,[...PY_GROUPS,...REVIEW_GROUPS.map(g=>({...g}))]);
+  put(PARTS,[...PY_PARTS,...REVIEW_PARTS.map(p=>({...p})),{...STUDIO_PART},{...STUDIO_WORLD_PART}]); put(GROUPS,[...PY_GROUPS,...REVIEW_GROUPS.map(g=>({...g}))]);
   put(MISSIONS,PY_MISSIONS.map(m=>{ const g=GROUPS.find(x=>x.id===m.grp);
     return Object.assign(m,{part:g.part,cls:g.blocks?g.cls:4,py:!g.blocks,tools:m.tools??g.tools,strict:m.strict??!!g.strict,adv:false,pick:PARTS.find(P=>P.id===g.part).pick}); }));
   put(CHALLENGES,PY_CHALLENGES); CHALLENGES.forEach(ch=>ch.levels.forEach((m,i)=>Object.assign(m,{id:ch.id+"-"+(i+1),num:i+1,cls:ch.blocks?ch.cls:4,py:!ch.blocks,part:ch.part,tools:ch.tools,strict:!!ch.strict,ch:ch.id,pick:PARTS.find(P=>P.id===ch.part).pick})));
@@ -1305,7 +1308,7 @@ const KIDS_GRPS=new Set([...MISSIONS.filter(m=>KIDS.missions.includes(m.id)).map
 export const EDITION_PARTS={
   normal:PARTS.map(partRow),
   chicos:PARTS.filter(p=>p.studio||GROUPS.some(g=>g.part===p.id&&KIDS_GRPS.has(g.id))).map(partRow).concat(KIDS_PARTS.parts.map(partRow),KIDS_EV.parts.map(partRow),REVIEW_PARTS.map(partRow),REP_KIDS.parts.map(partRow)),
-  python:[...PY_PARTS,...REVIEW_PARTS,STUDIO_PART,...PY_REP.parts].map(partRow)};
+  python:[...PY_PARTS,...REVIEW_PARTS,STUDIO_PART,STUDIO_WORLD_PART,...PY_REP.parts].map(partRow)};
 /* EDITION_WORLDS: los mundos de cada vista (con el de repaso) y sus partes, para el panel por mundo. lock = cómo viene en el código */
 const worldRows=(list,parts)=>list.map(W=>({id:W.id,title:W.title,review:!!W.review,lock:!!W.lock,c:W.c,l:W.l,
   parts:(W.parts||[]).map(id=>parts.find(p=>p.id===id)).filter(Boolean)}));

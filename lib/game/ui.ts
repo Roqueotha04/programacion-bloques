@@ -54,8 +54,10 @@ export function boot(hidden?: Record<string, unknown>) {
   if(!Array.isArray(SAVE.toolbox)) SAVE.toolbox=[]; /* caja de funciones (edición Python): guardados viejos no la tienen */
   /* cada nivel propio: mode «seq» (bloques o código) o «ev» (eventos), energy = pasos de GENI (0 sin límite), max = bloques o líneas (0 sin límite) */
   const stNum=v=>Math.max(0,Math.min(99,Math.floor(+v)||0));
-  SAVE.studio=SAVE.studio.filter(l=>l&&Array.isArray(l.rows)&&l.rows.length&&typeof l.rows[0]==="string").slice(0,5)
+  SAVE.studio=SAVE.studio.filter(l=>l&&Array.isArray(l.rows)&&l.rows.length&&typeof l.rows[0]==="string").slice(0,6) /* [0] primer nivel (parte 14), [1..5] mi mundo (parte 15) */
     .map(l=>({...l,mode:l.mode==="ev"?"ev":"seq",energy:stNum(l.energy),max:stNum(l.max)}));
+  /* parte 15 «Mi mundo»: se abre al ganar el primer nivel (parte 14) y queda abierta aunque después lo cambien */
+  if(typeof SAVE.studioWorld!=="boolean") SAVE.studioWorld=SAVE.studio.some(l=>l.done);
   if(!SAVE.robot||!Array.isArray(SAVE.robot.ev)) SAVE.robot={ev:[]}; /* robot de eventos */
   SAVE.robot.ev=SAVE.robot.ev.slice(0,EVR.max).map(x=>x&&typeof x==="object"&&Array.isArray(x.body)?{key:x.key||null,body:x.body.slice(0,3)}:null).filter(Boolean);
   /* trucos (Combos avanzados): una secuencia de flechas por truco (t voltereta, g giro, h salto) */
@@ -624,12 +626,16 @@ export function boot(hidden?: Record<string, unknown>) {
 
     /* una card por parte; cada grupo de niveles se abre por separado */
     const partHTML=P=>{
-      if(P.studio){ /* «Tu mundo»: no hay niveles, la card abre el estudio y debajo van los niveles propios */
-        const L=SAVE.studio||[];
-        return `<section class="grp" style="--gc:${P.c};--gl:${P.l}"><div class="grph"><span class="gdot">${partIco(P)}</span><div><h3>${P.title}</h3><span class="gsub">${P.sub}</span></div>`+
-          (P.hidden?`<span class="profe poff">Oculta para alumnos</span>`:"")+`<span class="gprog">${starIco(true)} ${L.filter(x=>x.done).length} / ${ST_MAX} ganados</span></div><div class="cards">`+
-          `<button class="card make" id="studioBtn" style="--i:0"><span class="plus">${ICO.pencil()}</span><h3>${L.length?"Abrir mi estudio":"Crear mi primer nivel"}</h3></button>`+
-          L.map((l,k)=>`<button class="card${l.done?" s3":""}" data-st="${k}" style="--i:${k+1};--gc:${P.c};--gl:${P.l}"><span class="num">${k+1}</span>${miniMap(l.rows,14,l.energy?"en":"")}<h3>${escH(l.name)}</h3>${stBadges(l)}${l.done?`<div class="stars">${starIco(true)}</div>`:""}</button>`).join("")+`</div></section>`; }
+      if(P.studio){ /* «Tu mundo»: no hay niveles, la card abre el estudio y al lado van los niveles propios.
+          Parte 14 (one): un solo nivel, SAVE.studio[0]. Parte 15 (world): SAVE.studio[1..5], trabada hasta ganar el primer nivel */
+        const L=SAVE.studio||[], one=P.studio==="one", idx=one?[0]:[1,2,3,4,5], mine=idx.filter(k=>L[k]), open=one||stWorldOpen(), F=L[0];
+        const prog=one?(F&&F.done?`${starIco(true)} Ganado`:"Sin ganar"):`${starIco(true)} ${mine.filter(k=>L[k].done).length} / ${ST_WORLD} ganados`;
+        const why="Primero ganá tu primer nivel (Parte 14) con «Probar»";
+        const make=!open?`<button class="card make locked" data-why="${why}" style="--i:0"><span class="plus">${ICO.lock("#9A5A00")}</span><h3>Crear mi mundo</h3><span class="need">${why}</span></button>`
+          :`<button class="card make" data-stp="${one?0:Math.min(Math.max(1,L.length),5)}" style="--i:0"><span class="plus">${one?ICO.pencil():"+"}</span><h3>${one?(F?"Seguir mi primer nivel":"Crear mi primer nivel"):mine.length?"Abrir mi mundo":"Crear mi mundo"}</h3></button>`;
+        return `<section class="grp" style="--gc:${P.c};--gl:${P.l}"><div class="grph"><span class="gdot">${partIco(P)}</span><div><h3>Parte ${P.id} · ${P.title}</h3><span class="gsub">${P.sub}</span></div>`+
+          (P.hidden?`<span class="profe poff">Oculta para alumnos</span>`:"")+`<span class="gprog">${prog}</span></div><div class="cards">`+make+
+          (open?mine.map((k,n)=>{ const l=L[k]; return `<button class="card${l.done?" s3":""}" data-st="${k}" style="--i:${n+1};--gc:${P.c};--gl:${P.l}"><span class="num">${one?1:k}</span>${miniMap(l.rows,14,l.energy?"en":"")}<h3>${escH(l.name)}</h3>${stBadges(l)}${l.done?`<div class="stars">${starIco(true)}</div>`:""}</button>`; }).join(""):"")+`</div></section>`; }
       const sts=GS.filter(s=>s.g.part===P.id), ms=MISSIONS.filter(m=>m.part===P.id), got=ms.reduce((a,m)=>a+(SAVE.stars[m.id]||0),0);
       let o=`<section class="grp" style="--gc:${P.c};--gl:${P.l}"><div class="grph">`+
         `<span class="gdot">${partIco(P)}</span><div><h3>${P.review?P.title:`Parte ${P.id} · ${P.title}`}</h3><span class="gsub">${P.sub}</span></div>`+(P.extra&&ms.length&&ms.every(m=>(SAVE.stars[m.id]||0)>=maxStars(m))?`<span class="plat">${starIco(true)}Platino</span>`:"")+
@@ -986,7 +992,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
     if(c.id==="makeBtn") return openEditor();
 
-    if(c.id==="studioBtn") return openStudio();
+    if(c.dataset.stp!=null&&!c.classList.contains("locked")) return openStudio(+c.dataset.stp);
 
     if(c.dataset.st!=null) return openStudio(+c.dataset.st);
 
@@ -2711,7 +2717,7 @@ export function boot(hidden?: Record<string, unknown>) {
   
     if(CH&&e.target.closest("[data-chdone]")) return chDone();
   
-    if(G&&G.map.studio&&e.target.closest("[data-stback]")){ const i=G.map.studio-1; stopRun(); return openStudio(i); }
+    if(G&&G.map.studio&&e.target.closest("[data-stback]")){ const i=e.target.closest("[data-stback]").dataset.stback==="w"?Math.max(1,SAVE.studio.length):G.map.studio-1; stopRun(); return openStudio(i); }
 
     const b=e.target.closest("[data-next]"); if(!b) return;
   
@@ -2837,10 +2843,10 @@ export function boot(hidden?: Record<string, unknown>) {
 
 
   /* ================= estudio de niveles («Tu mundo») =================
-     Hasta ST_MAX niveles propios (SAVE.studio: {name, rows, done, blocks}), solo en este navegador. Se pintan arrastrando sobre el tablero,
+     Niveles propios (SAVE.studio: {name, rows, done, blocks}; [0] parte 14, [1..5] parte 15), solo en este navegador. Se pintan arrastrando sobre el tablero,
      con todas las piezas del motor; el panel de la derecha chequea el mapa en vivo (studioCheck) y «Probar» lo juega con todos los bloques.
      Un nivel queda ganado (sello) al resolverlo su autor; si cambia el mapa, vuelve a quedar sin ganar. */
-  const ST_MAX=5, ST_CAP=8; /* ST_CAP: baterías y casillas de color juntas (cada una multiplica los estados que revisa shortest) */
+  const ST_MAX=6, ST_WORLD=5, ST_CAP=8; /* SAVE.studio: [0] primer nivel (parte 14) y [1..5] mi mundo (parte 15) */ /* ST_CAP: baterías y casillas de color juntas (cada una multiplica los estados que revisa shortest) */
   const ST_NAME={R:"Robot",E:"Estrella","#":"Caja",B:"Batería",X:"Roja",V:"Verde",Y:"Amarilla",A:"Azul",M:"Marrón",O:"Portal azul",U:"Portal naranja",k:"Llave dorada",K:"Puerta dorada",j:"Llave rosa",J:"Puerta rosa",c:"Llave celeste",C:"Puerta celeste",".":"Borrar"};
   const ST_ART={R:()=>`<svg viewBox="-50 -50 100 100" data-look="r">${robotSVG()}</svg>`,E:goalSVG,"#":rockSVG,B:batSVG,O:()=>portalSVG("O"),U:()=>portalSVG("U"),
     k:()=>keySVG("k"),j:()=>keySVG("j"),c:()=>keySVG("c"),K:()=>doorSVG("K"),J:()=>doorSVG("J"),C:()=>doorSVG("C"),".":()=>ICO.eraser()};
@@ -2853,6 +2859,10 @@ export function boot(hidden?: Record<string, unknown>) {
   const stName=ch=>ch==="B"&&ST&&ST.energy?"Batería violeta":ST_NAME[ch];
   const stBtn=ch=>`<button class="sttool" data-t="${ch}" aria-pressed="${!!ST&&ST.tool===ch}" title="${stName(ch)}">${ST_ART[ch]?ST_ART[ch]():stSwatch(ch)}<span>${stName(ch)}</span></button>`;
   let ST=null; const ST_PLAYED={};
+  /* parte 15 «Mi mundo»: se abre al ganar el primer nivel; el profe la tiene abierta y, si el profe ocultó la 14, también */
+  const stWorldOpen=()=>PROFE||!!SAVE.studioWorld||!PARTS.some(p=>p.studio==="one");
+  const stOne=()=>!!ST&&ST.i===0; /* estudio de la parte 14 (un solo nivel) o de la 15 (mi mundo) */
+  const stDefName=i=>i===0?"Mi primer nivel":`Mi nivel ${i}`;
   const stBlank=s=>[...Array(s)].map(()=>Array(s).fill("."));
   const stRows=()=>ST.grid.map(r=>r.join(""));
   /* lo que eligió el autor: cómo se resuelve (seq = bloques o código, ev = eventos; Python no tiene eventos), pasos de GENI y límite de bloques */
@@ -2867,13 +2877,15 @@ export function boot(hidden?: Record<string, unknown>) {
 
   function openStudio(sel){
     if(!Array.isArray(SAVE.studio)) SAVE.studio=[];
-    const tool=ST?ST.tool:"#"; ST=null; stLoad(sel==null?0:Math.min(sel,SAVE.studio.length),tool);
-    show("studio"); setTop(ICO.pencil(),"Mi estudio"); stDraw();
+    const tool=ST?ST.tool:"#"; ST=null; let i=sel==null?0:Math.min(sel,Math.max(1,SAVE.studio.length),ST_MAX-1);
+    if(!stWorldOpen()) i=0; /* «Mi mundo» trabado: solo el primer nivel */
+    stLoad(i,tool);
+    show("studio"); setTop(ICO.pencil(),stOne()?"Mi primer nivel":"Mi mundo"); stDraw();
   }
   function stPalDraw(){ $("stPal").innerHTML=stGroups().map(([g,ids])=>`<div class="stgrp"><h4>${g}</h4><div class="sttools">${ids.map(stBtn).join("")}</div></div>`).join("")+`<div class="stgrp"><h4>Goma</h4><div class="sttools">${stBtn(".")}</div></div>`; }
   function stLoad(i,tool){
     const L=SAVE.studio[i], sizes=stSizes();
-    ST={i,tool:tool||(ST&&ST.tool)||"#",name:L?L.name:`Mi nivel ${i+1}`,grid:L?L.rows.map(r=>r.split("")):stBlank(ED.kind==="chicos"?6:8),undo:[],redo:[],stroke:null,snap:null,
+    ST={i,tool:tool||(ST&&ST.tool)||"#",name:L?L.name:stDefName(i),grid:L?L.rows.map(r=>r.split("")):stBlank(ED.kind==="chicos"?6:8),undo:[],redo:[],stroke:null,snap:null,
       mode:L&&L.mode==="ev"&&!PY_ED?"ev":"seq",energy:L?L.energy||0:0,max:L?L.max||0:0,hover:null};
     $("stName").value=ST.name; $("stSize").innerHTML=sizes.map(s=>`<button data-s="${s}" aria-pressed="false">${s}×${s}</button>`).join("");
     stPalDraw();
@@ -2882,6 +2894,7 @@ export function boot(hidden?: Record<string, unknown>) {
   }
   /* guarda el nivel que se está editando; si el mapa o lo que eligió el autor cambió respecto del que se ganó, pierde el sello */
   function stSave(){ if(!ST) return; const rows=stRows(), prev=SAVE.studio[ST.i], c=stCfg(), same=!!prev&&stSig(prev.rows,prev)===stSig(rows,c);
+    if(ST.i>0&&!SAVE.studio[0]) SAVE.studio[0]={name:stDefName(0),rows:stBlank(ED.kind==="chicos"?6:8).map(r=>r.join("")),mode:"seq",energy:0,max:0,done:false,blocks:0}; /* el profe puede empezar por «Mi mundo» */
     SAVE.studio[ST.i]={name:ST.name,rows,...c,done:same&&!!prev.done,blocks:same&&prev.done?prev.blocks:0}; persist(); }
   function stDraw(){
     if(!ST) return;
@@ -2891,10 +2904,12 @@ export function boot(hidden?: Record<string, unknown>) {
     $("stUndo").disabled=!ST.undo.length; $("stRedo").disabled=!ST.redo.length;
     stSlots(); stRefresh();
   }
-  function stSlots(){ let h=""; const n=SAVE.studio.length;
-    for(let i=0;i<ST_MAX;i++){ const L=SAVE.studio[i], on=ST.i===i;
-      h+=L?`<div class="stslot${on?" on":""}${L.done?" done":""}" data-i="${i}" role="button" tabindex="0">${L.done?`<span class="stseal" title="Lo resolviste">${starIco(true)}</span>`:""}${miniMap(L.rows,8,L.energy?"en":"")}<b>${escH(L.name)}</b><button class="stx" data-del="${i}" aria-label="Borrar nivel ${i+1}">×</button></div>`
-        :`<div class="stslot empty${i===n?"":" far"}${on?" on":""}" data-i="${i}" role="button" tabindex="${i===n?0:-1}"><span class="plus">+</span><b>Nivel ${i+1}</b></div>`; }
+  function stSlots(){ const n=SAVE.studio.length, one=stOne();
+    let h=one?`<div class="ststep"><i>Parte 14 · Mi primer nivel</i><b>El que dibujaste en la hoja</b><small>ganalo con «Probar» y se abre «Mi mundo»</small></div>`
+      :`<div class="ststep"><i>Parte 15 · Mi mundo</i><b>Una parte completa</b><small>hasta ${ST_WORLD} niveles, uno después del otro</small></div>`;
+    for(const i of one?[0]:[1,2,3,4,5]){ const L=SAVE.studio[i], on=ST.i===i, lbl=one?"Mi primer nivel":`Nivel ${i}`, nxt=i===Math.max(1,n);
+      h+=L?`<div class="stslot${on?" on":""}${L.done?" done":""}" data-i="${i}" role="button" tabindex="0">${L.done?`<span class="stseal" title="Lo resolviste">${starIco(true)}</span>`:""}${miniMap(L.rows,8,L.energy?"en":"")}<b>${escH(L.name)}</b>${one?"":`<button class="stx" data-del="${i}" aria-label="Borrar nivel ${i}">×</button>`}</div>`
+        :`<div class="stslot empty${one||nxt?"":" far"}${on?" on":""}" data-i="${i}" role="button" tabindex="${one||nxt?0:-1}"><span class="plus">+</span><b>${lbl}</b></div>`; }
     $("stSlots").innerHTML=h; }
   /* panel «Tu nivel»: cómo se resuelve, límites, chequeo en vivo y datos del mapa */
   function stRefresh(){
@@ -2925,7 +2940,7 @@ export function boot(hidden?: Record<string, unknown>) {
     $("stCfg").innerHTML=h; }
   /* cabecera del tablero: nombre y lo que eligió el autor */
   function stHead(){ const L=SAVE.studio[ST.i];
-    $("stHead").innerHTML=`<span class="sthn">Nivel ${ST.i+1}</span><b>${escH(ST.name)}</b>${stBadges(stCfg())}`+(L&&L.done?`<span class="sthdone">${starIco(true)}Ganado</span>`:""); }
+    $("stHead").innerHTML=`<span class="sthn">${ST.i?`Mi mundo · Nivel ${ST.i}`:"Mi primer nivel"}</span><b>${escH(ST.name)}</b>${stBadges(stCfg())}`+(L&&L.done?`<span class="sthdone">${starIco(true)}Ganado</span>`:""); }
   /* barra de abajo del tablero: herramienta, tamaño, piezas, baterías y colores usados, celda bajo el mouse y atajos */
   function stHud(rows){ const s=(rows||stRows()).join(""), pieces=[...s].filter(ch=>ch!==".").length, cap=[...s].filter(ch=>"BXVYAM".includes(ch)).length, n=ST.grid.length;
     const hv=ST.hover?`fila ${ST.hover[0]+1} · col ${ST.hover[1]+1}`:"—";
@@ -2969,7 +2984,7 @@ export function boot(hidden?: Record<string, unknown>) {
     ST.grid=stBlank(s).map((row,r)=>row.map((v,c)=>(old[r]&&old[r][c])||v)); ST.undo=[]; ST.redo=[]; stSave(); SND.pick(); stDraw(); };
   $("stPal").onclick=e=>{ const b=e.target.closest(".sttool"); if(!b||!ST) return; ST.tool=b.dataset.t; SND.pick();
     document.querySelectorAll("#stPal .sttool").forEach(x=>x.setAttribute("aria-pressed",x===b)); stHud(); };
-  $("stName").oninput=()=>{ if(!ST) return; ST.name=$("stName").value.trim().slice(0,24)||`Mi nivel ${ST.i+1}`; if(SAVE.studio[ST.i]){ SAVE.studio[ST.i].name=ST.name; persist(); stSlots(); } stHead(); };
+  $("stName").oninput=()=>{ if(!ST) return; ST.name=$("stName").value.trim().slice(0,24)||stDefName(ST.i); if(SAVE.studio[ST.i]){ SAVE.studio[ST.i].name=ST.name; persist(); stSlots(); } stHead(); };
   /* opciones: se guardan enseguida si el nivel ya existe (si no, al pintar la primera pieza) */
   function stSet(fn){ fn(); if(SAVE.studio[ST.i]) stSave(); SND.pick(); stPalDraw(); stSlots(); stRefresh(); }
   $("stCfg").onclick=e=>{ if(!ST) return; const t=e.target.closest("button"); if(!t) return; const len=()=>stCheck(stRows()).stats;
@@ -2985,7 +3000,7 @@ export function boot(hidden?: Record<string, unknown>) {
       if(!x.classList.contains("arm")){ x.classList.add("arm"); x.textContent="¿Borrar?"; SND.nope(); setTimeout(()=>{ if(x.isConnected){ x.classList.remove("arm"); x.textContent="×"; } },2500); return; }
       SAVE.studio.splice(i,1); persist(); SND.trash&&SND.trash(); return stLoad(Math.min(ST.i>i?ST.i-1:ST.i,SAVE.studio.length)); }
     const s=e.target.closest(".stslot"); if(!s) return; const i=+s.dataset.i;
-    if(i>SAVE.studio.length) return; SND.pick(); stLoad(i); };
+    if(i>Math.max(1,SAVE.studio.length)) return; SND.pick(); stLoad(i); };
   /* probar: el mapa se juega como lo eligió el autor. Secuencia: todos los bloques de la edición (o código en Python) con su límite de bloques;
      eventos: los eventos del robot con todos sus lugares. Con energía, cada acción gasta un paso. Al ganar, el nivel recibe el sello (studioWin) */
   $("stPlay").onclick=()=>{ if(!ST) return; const rows=stRows(); if(!stCheck(rows).ok) return SND.nope(); stSave();
@@ -2998,8 +3013,10 @@ export function boot(hidden?: Record<string, unknown>) {
     const L=SAVE.studio[G.map.studio-1], count=G.py?pyLines(G.code):G.ev?evStarCount():used(), u=G.py?"líneas":"bloques";
     /* en código el límite de líneas se mira al llegar (los bloques no dejan pasarse) */
     if(G.py&&G.map.max&&count>G.map.max){ SND.fail(); return say("warn",ICO.code("#3776AB"),"¡Llegó, pero con muchas líneas!",`Usaste <b>${count}</b> y tu límite es <b>${G.map.max}</b> · ¿Se puede con repetir?`); }
-    if(L){ L.done=true; L.blocks=L.blocks?Math.min(L.blocks,count):count; persist(); }
-    say("ok",ICO.star(),"¡Tu nivel se puede ganar!",`Lo resolviste con <b>${count}</b> ${u}${G.map.energy?` y ${G.map.energy} pasos de energía`:""} · ¿Se puede con menos?`,`<button class="nextbtn" data-stback="1">Volver al estudio${ICO.next()}</button>`);
+    const first=G.map.studio===1&&!SAVE.studioWorld;
+    if(L){ L.done=true; L.blocks=L.blocks?Math.min(L.blocks,count):count; if(G.map.studio===1) SAVE.studioWorld=true; persist(); }
+    if(first&&L) say("ok",ICO.star(),"¡Ganaste tu primer nivel!",`Lo resolviste con <b>${count}</b> ${u} · Se abrió la <b>Parte 15 · Mi mundo</b>: ahora armá una parte completa`,`<button class="nextbtn" data-stback="w">Ir a Mi mundo${ICO.next()}</button>`);
+    else say("ok",ICO.star(),"¡Tu nivel se puede ganar!",`Lo resolviste con <b>${count}</b> ${u}${G.map.energy?` y ${G.map.energy} pasos de energía`:""} · ¿Se puede con menos?`,`<button class="nextbtn" data-stback="1">Volver al estudio${ICO.next()}</button>`);
     celebrate(0); }
 
 

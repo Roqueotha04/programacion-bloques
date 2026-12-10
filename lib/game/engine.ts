@@ -1,6 +1,6 @@
 // @ts-nocheck
 /* Código extraído del juego original. No reescribir en React. */
-import { PARTS, GROUPS, MISSIONS, CHALLENGES, NORMAL_COUNT, ED, EVR } from "./data";
+import { PARTS, GROUPS, MISSIONS, CHALLENGES, NORMAL_COUNT, ED, EVR, REVIEW_NORMAL, REVIEW_KIDS, REVIEW_PY } from "./data";
 import { parsePy, pyWalk, pyLines, pyMissing } from "./python";
 
 export function timeStars(ch,sec){ return sec<=ch.t3?3:sec<=ch.t2?2:1; }
@@ -469,9 +469,9 @@ export function selfTest(){
     /* energía: en «R..B..E» la batería está a 3 pasos y la estrella a 3 más: alcanza con 3, con 2 no */
     const en=["R..B..E"], e3=studioCheck(en,{energy:3}), e2=studioCheck(en,{energy:2}), enOk=e3.ok&&e3.stats.minEn===3&&!e2.ok;
     res.push({id:"studio",title:"Estudio de niveles: chequeo del mapa propio",ok:good.ok&&good.stats.len>0&&good.stats.tags.length===4&&bad.every(x=>!x.ok)&&enOk,info:`mapa con de todo: ${good.ok?"ok":good.issues.join(", ")} (${good.stats.len} pasos) · mal armados rechazados: ${bad.filter(x=>!x.ok).length}/5 · energía: mínimo ${e3.stats.minEn}${enOk?"":" ✖"}`}); }
-  /* «Tu mundo»: cada repaso tiene 10 niveles (8 en chicos), ninguno de funciones, y no se repite ningún id de nivel */
-  { const want=ED.kind==="chicos"?8:10, fn=MISSIONS.filter(m=>(m.part===12||m.part===13)&&(m.tools||"").includes("f")).map(m=>m.id), rp=[12,13].map(id=>MISSIONS.filter(m=>m.part===id).length), ids=MISSIONS.map(m=>m.id);
-    res.push({id:"repaso",title:"Tu mundo: niveles de repaso",ok:rp.every(n=>n===want)&&!fn.length&&new Set(ids).size===ids.length,info:`parte 12: ${rp[0]} · parte 13: ${rp[1]} (se esperan ${want}) · ids repetidos: ${ids.length-new Set(ids).size}${fn.length?" · con funciones: "+fn.join(", "):""}`}); }
+  /* «Tu mundo»: cada repaso tiene los niveles de su lista (REVIEW_*), ninguno de funciones, y no se repite ningún id de nivel */
+  { const RL=ED.kind==="chicos"?REVIEW_KIDS:ED.kind==="python"?REVIEW_PY:REVIEW_NORMAL, wants=RL.map(l=>l.length), want=wants.join(" y "), fn=MISSIONS.filter(m=>(m.part===12||m.part===13)&&(m.tools||"").includes("f")).map(m=>m.id), rp=[12,13].map(id=>MISSIONS.filter(m=>m.part===id).length), ids=MISSIONS.map(m=>m.id);
+    res.push({id:"repaso",title:"Tu mundo: niveles de repaso",ok:rp.every((n,k)=>n===wants[k])&&!fn.length&&new Set(ids).size===ids.length,info:`parte 12: ${rp[0]} · parte 13: ${rp[1]} (se esperan ${want}) · ids repetidos: ${ids.length-new Set(ids).size}${fn.length?" · con funciones: "+fn.join(", "):""}`}); }
   /* mundo de repaso: sus partes están abiertas sin ninguna estrella (todos los grupos), no tienen desafío y cada una tiene sus niveles
      (de 5 a 8 por mundo; el experto, de 4 a 6) */
   { const rp=PARTS.filter(p=>p.review), gs=groupState({}), cnt=p=>MISSIONS.filter(m=>m.part===p.id).length;
