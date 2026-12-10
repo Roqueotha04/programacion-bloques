@@ -1236,9 +1236,9 @@ body[data-world="studio"][data-scr="game"] .cell .goal circle, .studio .cell .go
 .stslot.empty{ background:transparent; border-style:dashed; border-color:rgba(232,121,249,.45); color:#C4B5FD; align-content:center; min-height:96px; }
 .stslot.empty.far{ opacity:.3; cursor:default; }
 /* cartel de la parte que se está armando (14 «Mi primer nivel» o 15 «Mi mundo») */
-.ststep{ flex:0 0 190px; display:grid; align-content:center; gap:4px; padding:10px 14px; border-radius:18px; background:linear-gradient(135deg,rgba(34,211,238,.16),rgba(232,121,249,.16)); border:2px solid rgba(34,211,238,.5); color:#E6F1FF; }
-.ststep i{ font-style:normal; font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:#F0ABFC; }
-.ststep b{ font-size:15px; line-height:1.2; } .ststep small{ font-size:12px; color:#A5B4FC; line-height:1.25; }
+.stintro{ flex:0 0 210px; display:flex; flex-direction:column; justify-content:center; gap:4px; text-align:left; align-content:center; gap:4px; padding:10px 14px; border-radius:18px; background:linear-gradient(135deg,rgba(34,211,238,.16),rgba(232,121,249,.16)); border:2px solid rgba(34,211,238,.5); color:#E6F1FF; }
+.stintro i{ font-style:normal; font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:#F0ABFC; }
+.stintro b{ font-size:15px; line-height:1.2; color:#fff; } .stintro small{ font-size:12px; color:#A5B4FC; line-height:1.25; }
 .stslot .plus{ font-size:34px; line-height:1; font-weight:700; text-shadow:0 0 12px #E879F9; }
 .stseal{ position:absolute; top:6px; left:6px; width:26px; height:26px; filter:drop-shadow(0 0 6px rgba(253,224,71,.9)); }
 .stseal svg{ width:100%; height:100%; }

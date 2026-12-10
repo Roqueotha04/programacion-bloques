@@ -650,10 +650,10 @@ export function boot(hidden?: Record<string, unknown>) {
     const partHTML=P=>{
       if(P.studio){ /* «Tu mundo»: no hay niveles, la card abre el estudio y al lado van los niveles propios.
           Parte 14 (one): un solo nivel, SAVE.studio[0]. Parte 15 (world): SAVE.studio[1..5], trabada hasta ganar el primer nivel */
-        const L=SAVE.studio||[], one=P.studio==="one", idx=one?[0]:[1,2,3,4,5], mine=idx.filter(k=>L[k]), open=one||stWorldOpen(), F=L[0];
+        const L=SAVE.studio||[], one=P.studio==="one", idx=one?[0]:[1,2,3,4,5], mine=idx.filter(k=>L[k]), open=one?stFirstOpen():stWorldOpen(), F=L[0];
         const prog=one?(F&&F.done?`${starIco(true)} Ganado`:"Sin ganar"):`${starIco(true)} ${mine.filter(k=>L[k].done).length} / ${ST_WORLD} ganados`;
-        const why="Primero ganá tu primer nivel (Parte 14) con «Probar»";
-        const make=!open?`<button class="card make locked" data-why="${why}" style="--i:0"><span class="plus">${ICO.lock("#9A5A00")}</span><h3>Crear mi mundo</h3><span class="need">${why}</span></button>`
+        const why=one?stFirstWhy():"Primero ganá tu primer nivel (Parte 14) con «Probar»";
+        const make=!open?`<button class="card make locked" data-why="${why}" style="--i:0"><span class="plus">${ICO.lock("#9A5A00")}</span><h3>${one?"Crear mi primer nivel":"Crear mi mundo"}</h3><span class="need">${why}</span></button>`
           :`<button class="card make" data-stp="${one?0:Math.min(Math.max(1,L.length),5)}" style="--i:0"><span class="plus">${one?ICO.pencil():"+"}</span><h3>${one?(F?"Seguir mi primer nivel":"Crear mi primer nivel"):mine.length?"Abrir mi mundo":"Crear mi mundo"}</h3></button>`;
         return `<section class="grp" style="--gc:${P.c};--gl:${P.l}"><div class="grph"><span class="gdot">${partIco(P)}</span><div><h3>Parte ${P.id} · ${P.title}</h3><span class="gsub">${P.sub}</span></div>`+
           (P.hidden?`<span class="profe poff">Oculta para alumnos</span>`:"")+`<span class="gprog">${prog}</span></div><div class="cards">`+make+
@@ -2905,6 +2905,9 @@ export function boot(hidden?: Record<string, unknown>) {
   let ST=null; const ST_PLAYED={};
   /* parte 15 «Mi mundo»: se abre al ganar el primer nivel; el profe la tiene abierta y, si el profe ocultó la 14, también */
   const stWorldOpen=()=>PROFE||!!SAVE.studioWorld||!PARTS.some(p=>p.studio==="one");
+  /* parte 14 «Mi primer nivel»: se abre al superar lo que pide (after: la 13, con su desafío si tiene); con «Sin progreso» o ?profe, abierta */
+  const stFirstOpen=()=>{ const P=PARTS.find(p=>p.studio==="one"); return PROFE||!P||!!P.free||P.after.every(a=>partCleared(SAVE.stars,a)); };
+  const stFirstWhy=()=>{ const P=PARTS.find(p=>p.studio==="one"), a=P&&P.after.find(x=>!partCleared(SAVE.stars,x)); return a?`Primero terminá «${partName(a)}»`:""; };
   const stOne=()=>!!ST&&ST.i===0; /* estudio de la parte 14 (un solo nivel) o de la 15 (mi mundo) */
   const stDefName=i=>i===0?"Mi primer nivel":`Mi nivel ${i}`;
   const stBlank=s=>[...Array(s)].map(()=>Array(s).fill("."));
@@ -2922,6 +2925,7 @@ export function boot(hidden?: Record<string, unknown>) {
   function openStudio(sel){
     if(!Array.isArray(SAVE.studio)) SAVE.studio=[];
     const tool=ST?ST.tool:"#"; ST=null; let i=sel==null?0:Math.min(sel,Math.max(1,SAVE.studio.length),ST_MAX-1);
+    if(!stFirstOpen()){ WORLD=worldOf(14); renderMenu(); show("menu"); return toast(ICO.lock("#FFC21A"),stFirstWhy()); } /* parte 14 trabada: ni el estudio */
     if(!stWorldOpen()) i=0; /* «Mi mundo» trabado: solo el primer nivel */
     stLoad(i,tool);
     show("studio"); setTop(ICO.pencil(),stOne()?"Mi primer nivel":"Mi mundo"); stDraw();
@@ -2949,8 +2953,8 @@ export function boot(hidden?: Record<string, unknown>) {
     stSlots(); stRefresh();
   }
   function stSlots(){ const n=SAVE.studio.length, one=stOne();
-    let h=one?`<div class="ststep"><i>Parte 14 · Mi primer nivel</i><b>El que dibujaste en la hoja</b><small>ganalo con «Probar» y se abre «Mi mundo»</small></div>`
-      :`<div class="ststep"><i>Parte 15 · Mi mundo</i><b>Una parte completa</b><small>hasta ${ST_WORLD} niveles, uno después del otro</small></div>`;
+    let h=one?`<div class="stintro"><i>Parte 14 · Mi primer nivel</i><b>El que dibujaste en la hoja</b><small>ganalo con «Probar» y se abre «Mi mundo»</small></div>`
+      :`<div class="stintro"><i>Parte 15 · Mi mundo</i><b>Una parte completa</b><small>hasta ${ST_WORLD} niveles, uno después del otro</small></div>`;
     for(const i of one?[0]:[1,2,3,4,5]){ const L=SAVE.studio[i], on=ST.i===i, lbl=one?"Mi primer nivel":`Nivel ${i}`, nxt=i===Math.max(1,n);
       h+=L?`<div class="stslot${on?" on":""}${L.done?" done":""}" data-i="${i}" role="button" tabindex="0">${L.done?`<span class="stseal" title="Lo resolviste">${starIco(true)}</span>`:""}${miniMap(L.rows,8,L.energy?"en":"")}<b>${escH(L.name)}</b>${one?"":`<button class="stx" data-del="${i}" aria-label="Borrar nivel ${i}">×</button>`}</div>`
         :`<div class="stslot empty${one||nxt?"":" far"}${on?" on":""}" data-i="${i}" role="button" tabindex="${one||nxt?0:-1}"><span class="plus">+</span><b>${lbl}</b></div>`; }
