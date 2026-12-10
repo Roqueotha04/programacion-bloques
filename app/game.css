@@ -1180,7 +1180,8 @@ body[data-world="studio"][data-scr="menu"] .card .lock{ background:rgba(5,6,15,.
 body[data-world="studio"][data-scr="menu"] .card.make .plus{ border-color:var(--sp-c); color:var(--sp-c); box-shadow:0 0 18px rgba(34,211,238,.35),inset 0 0 14px rgba(34,211,238,.25); }
 body[data-world="studio"][data-scr="menu"] .card.make .plus svg{ width:44px; height:44px; }
 body[data-world="studio"] .mini, body[data-scr="studio"] .mini{ background:#1A2150; }
-body[data-world="studio"] .mini i, body[data-scr="studio"] .mini i{ background:#0D1230; }
+/* :where() baja la especificidad: así los colores de cada pieza (.mini i.X, .Y, .O, .k…) siguen ganando sobre el fondo oscuro */
+:where(body[data-world="studio"], body[data-scr="studio"]) .mini i{ background:#0D1230; }
 body[data-world="studio"] .mini i.r, body[data-scr="studio"] .mini i.r{ background:#4B5694; }
 body[data-world="studio"] .mini i.R, body[data-scr="studio"] .mini i.R{ background:var(--sp-c); box-shadow:0 0 4px var(--sp-c); }
 body[data-world="studio"] .mini i.E, body[data-scr="studio"] .mini i.E{ background:#FDE047; box-shadow:0 0 4px #FDE047; }
@@ -1216,9 +1217,9 @@ body[data-world="studio"][data-scr="game"] .cell.alt, .studio .cell.alt{ backgro
 body[data-world="studio"][data-scr="game"] .cell.red, .studio .cell.red{ background:#4A1024; box-shadow:inset 0 0 0 3px #FF5A62,0 0 10px rgba(255,90,98,.45); }
 body[data-world="studio"][data-scr="game"] .cell.green, .studio .cell.green{ background:#0B3B2E; box-shadow:inset 0 0 0 3px #34D399,0 0 10px rgba(52,211,153,.45); }
 body[data-world="studio"][data-scr="game"] .cell.pnt, .studio .cell.pnt{ background:#1E3A8A; box-shadow:inset 0 0 0 3px #60A5FA,0 0 12px rgba(96,165,250,.55); }
-body[data-world="studio"][data-scr="game"] .cell.mc-Y, .studio .cell.mc-Y{ background:#3B3108; }
-body[data-world="studio"][data-scr="game"] .cell.mc-A, .studio .cell.mc-A{ background:#0F2557; }
-body[data-world="studio"][data-scr="game"] .cell.mc-M, .studio .cell.mc-M{ background:#3A2414; }
+body[data-world="studio"][data-scr="game"] .cell.mc-Y, .studio .cell.mc-Y{ background:#5C4A08; box-shadow:inset 0 0 0 3px #FACC15,0 0 10px rgba(250,204,21,.45); }
+body[data-world="studio"][data-scr="game"] .cell.mc-A, .studio .cell.mc-A{ background:#16357A; box-shadow:inset 0 0 0 3px #60A5FA,0 0 10px rgba(96,165,250,.45); }
+body[data-world="studio"][data-scr="game"] .cell.mc-M, .studio .cell.mc-M{ background:#5A3518; box-shadow:inset 0 0 0 3px #D08A4E,0 0 10px rgba(208,138,78,.45); }
 body[data-world="studio"][data-scr="game"] .cell.portalc, .studio .cell.portalc{ background:radial-gradient(circle,#1E3A6E 0,#0B1030 75%); }
 body[data-world="studio"][data-scr="game"] .cell.po-U, .studio .cell.po-U{ background:radial-gradient(circle,#5A2E0A 0,#0B1030 75%); }
 body[data-world="studio"][data-scr="game"] .cell .goal circle, .studio .cell .goal circle{ fill:#FDE047; opacity:.22; }
@@ -1234,6 +1235,10 @@ body[data-world="studio"][data-scr="game"] .cell .goal circle, .studio .cell .go
 .stslot.done.on{ border-color:#22D3EE; }
 .stslot.empty{ background:transparent; border-style:dashed; border-color:rgba(232,121,249,.45); color:#C4B5FD; align-content:center; min-height:96px; }
 .stslot.empty.far{ opacity:.3; cursor:default; }
+/* cartel de la parte que se está armando (14 «Mi primer nivel» o 15 «Mi mundo») */
+.ststep{ flex:0 0 190px; display:grid; align-content:center; gap:4px; padding:10px 14px; border-radius:18px; background:linear-gradient(135deg,rgba(34,211,238,.16),rgba(232,121,249,.16)); border:2px solid rgba(34,211,238,.5); color:#E6F1FF; }
+.ststep i{ font-style:normal; font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:#F0ABFC; }
+.ststep b{ font-size:15px; line-height:1.2; } .ststep small{ font-size:12px; color:#A5B4FC; line-height:1.25; }
 .stslot .plus{ font-size:34px; line-height:1; font-weight:700; text-shadow:0 0 12px #E879F9; }
 .stseal{ position:absolute; top:6px; left:6px; width:26px; height:26px; filter:drop-shadow(0 0 6px rgba(253,224,71,.9)); }
 .stseal svg{ width:100%; height:100%; }
