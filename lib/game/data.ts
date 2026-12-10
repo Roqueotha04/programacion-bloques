@@ -26,8 +26,8 @@ export const NORMAL_WORLDS=[
 export const STUDIO_PART={id:14,title:"Mi primer nivel",sub:"pasá a la compu el nivel que dibujaste en la hoja y ganalo",c:"#A855F7",l:"#F3E8FF",after:[13],studio:"one",icon:"pencil"};
 export const STUDIO_WORLD_PART={id:15,title:"Mi mundo",sub:"armá una parte completa: hasta 5 niveles, elegí cómo se resuelven y sus límites",c:"#EC4899",l:"#FCE7F3",after:[14],studio:"world",icon:"star"};
 /* repasos del mundo «Tu mundo» (partes 12 y 13): niveles de otras partes copiados con ids nuevos, de dificultad media (de los avanzados y
-   los más largos de cada tema, sin funciones), para repasar todo antes de crear. Cada lista es [parte 12, parte 13]: 10 y 9 (chicos 8 y 8; el Zigzag, cd18, se sacó).
-   Normal: tm13–tm31 · Chicos: tk11–tk26 · Python: tp13–tp31 (tm32 y tp32 eran el Zigzag) (las estrellas se guardan por id; tm1–tm12, tk1–tk10 y tp1–tp12 eran los
+   los más largos de cada tema, sin funciones), para repasar todo antes de crear. Cada lista es [parte 12, parte 13]: normal 6 y 6, chicos 6 y 6, Python 10 y 9 (el Zigzag, cd18, se sacó).
+   Normal: tm13–tm31 · Chicos: tk11–tk26 · Python: tp13–tp31 (tm32 y tp32 eran el Zigzag) (normal: 6 y 6, con ids fijos; las estrellas se guardan por id; tm1–tm12, tk1–tk10 y tp1–tp12 eran los
    repasos fáciles de antes y no se vuelven a usar). Para cambiar un repaso se cambia el id original */
 export const REVIEW_PARTS=[
  {id:12,title:"Repaso",sub:"lo más largo de cada tema: secuencia, pincel, portales, llaves y si",c:"#22D3EE",l:"#CFFAFE",after:[],icon:"blocks"},
@@ -42,11 +42,13 @@ function reviewLevels(pool,list,grp,part){
 /* arma [[idNuevo, idOriginal]...] numerando desde n */
 const revList=(pre,n,ids)=>ids.map((src,i)=>[pre+(n+i),src]);
 export const REVIEW_NORMAL=[
- revList("tm",13,["c2","h5","w2","pt6","ll6","pl4","e1","ra2","cv6","cm5"]),
- revList("tm",23,["ra4","ra6","ra7|Recorrido con repetir","ll7","ge2","ca6","ca7","cm6","cd9"])];
+ /* ids fijos (las estrellas se guardan por id): se sacaron tm14 h5, tm19 e1, tm21 cv6, tm22 cm5, tm24 ra6, tm25 ra7, tm30 cm6, tm31 cd9 y tm32 cd18; no se vuelven a usar */
+ [["tm13","c2"],["tm15","w2"],["tm16","pt6"],["tm17","ll6"],["tm18","pl4"],["tm20","ra2"]],
+ [["tm23","ra4"],["tm26","ll7"],["tm27","ge2"],["tm33","ci5"],["tm28","ca6"],["tm29","ca7"]]];
 export const REVIEW_KIDS=[
- revList("tk",11,["c1","h5","m3","w2","pt5","pt6","ll5","ll6"]),
- revList("tk",19,["f2","r4","r5","ge1","pt7","ll7","pl4","ge2"])];
+ /* ids fijos: se sacaron tk12 h5, tk15 pt5, tk21 r5 y tk23 pt7 (los chicos no hacen más niveles que el juego normal) */
+ [["tk11","c1"],["tk13","m3"],["tk14","w2"],["tk16","pt6"],["tk17","ll5"],["tk18","ll6"]],
+ [["tk19","f2"],["tk20","r4"],["tk22","ge1"],["tk24","ll7"],["tk25","pl4"],["tk26","ge2"]]];
 export const REVIEW_PY=[
  revList("tp",13,["pr1","pr3","pc6","pw4","pw5","pcv6","pcm5","psi7","psn5","ll6"]),
  revList("tp",23,["pr4","pr5","pw7","pw8","pe1","pe4","pca6","pca7","pcd9"])];
