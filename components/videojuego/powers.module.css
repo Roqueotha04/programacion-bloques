@@ -1,0 +1,24 @@
+.panel { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(1000px, 100%); }
+.panel .points { margin: 0; font-size: 20px; font-weight: 800; }
+.points b { color: #ffd23f; font-size: 28px; }
+.panel .note { margin: 0; font-size: 13px; color: #8fa6d8; text-align: center; }
+.panel .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; width: 100%; }
+.power {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 2px solid #2b3a78;
+  background: rgba(13, 19, 54, 0.92);
+}
+.power[data-owned] { border-color: #5effc4; box-shadow: 0 0 14px rgba(94, 255, 196, 0.35); }
+.head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.head strong { font-size: 18px; color: #bff6ff; }
+.head span { font-size: 12px; font-weight: 800; color: #ffd23f; white-space: nowrap; }
+.power p { margin: 0; font-size: 14px; }
+.power .how { margin: 0; font-size: 12px; color: #8fa6d8; }
+.power dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
+.power dt { font-weight: 800; }
+.power dd { margin: 0; }
+.power button { margin-top: auto; }

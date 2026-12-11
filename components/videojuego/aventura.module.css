@@ -1,0 +1,170 @@
+/* Aventura: carrusel de mundos y mapa de niveles. La pantalla y la cabecera son las de menu.module.css */
+.worldCard[data-env="city"], .map[data-env="city"] { --accent: #ff4fd8; }
+.worldCard[data-env="cave"], .map[data-env="cave"] { --accent: #a56bff; }
+.worldCard[data-env="ice"], .map[data-env="ice"] { --accent: #bfe9fb; }
+.worldCard[data-env="space"], .map[data-env="space"] { --accent: #4d7dff; }
+.worldCard[data-env="ultra"], .map[data-env="ultra"] { --accent: #ffd23f; }
+
+.total { margin-left: auto; font-size: 20px; font-weight: 800; color: #ffd23f; white-space: nowrap; }
+
+.carousel {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 2vw, 24px);
+  width: 100%;
+  margin-top: auto;
+  touch-action: pan-y;
+}
+.carousel .arrow {
+  flex: none;
+  width: 48px;
+  height: 64px;
+  border-radius: 14px;
+  border: 2px solid #2fb8e8;
+  background: #0d1336;
+  font-size: 34px;
+  font-weight: 800;
+}
+.worldCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  /* cuadrado chico: entra en teléfonos parados y acostados */
+  width: min(320px, calc(100vw - 150px), max(150px, 100vh - 300px));
+  min-width: 180px;
+  text-align: center;
+}
+.carousel .art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 3px solid var(--accent);
+  box-shadow: 0 0 24px -4px var(--accent);
+}
+.worldCard[data-env="ultra"] .art { border-width: 4px; box-shadow: 0 0 22px #ffd23f, 0 0 44px #ff4fd8; }
+.art svg { display: block; width: 100%; height: 100%; }
+.number {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: rgba(5, 8, 24, 0.75);
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+}
+.worldCard .worldName { margin: 6px 0 0; font-size: 20px; color: #bff6ff; }
+.worldCard .sub { margin: 0; min-height: 2.4em; font-size: 13px; color: #8fa6d8; }
+.worldCard .worldStars { margin: 0; font-weight: 800; color: #ffd23f; }
+.carousel .playWorld { min-width: 150px; font-size: 18px; }
+.dots { flex: none; display: flex; gap: 4px; margin-bottom: auto; }
+.dots .dot { width: 30px; height: 30px; display: grid; place-items: center; }
+.dot::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #2b3a78; }
+.dot[aria-pressed="true"]::before { background: #57e1ff; box-shadow: 0 0 10px #57e1ff; }
+
+.rays, .spin, .spinBack, .pulse { transform-origin: 50px 46px; }
+.rays { animation: turn 18s linear infinite; }
+.spin { animation: turn 7s linear infinite; }
+.spinBack { animation: turn 11s linear infinite reverse; }
+.pulse { animation: pulse 1.6s ease-in-out infinite alternate; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes pulse { from { transform: scale(0.75); } to { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) {
+  .rays, .spin, .spinBack, .pulse { animation: none; }
+}
+
+.map {
+  position: relative;
+  flex: 1 0 auto;
+  width: min(1000px, 100%);
+  min-height: 260px;
+  max-height: 560px;
+  margin: auto 0;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 3px solid var(--accent);
+}
+.backdrop { position: absolute; inset: 0; opacity: 0.4; }
+.backdrop svg { width: 100%; height: 100%; }
+.path { position: absolute; inset: 0; width: 100%; height: 100%; }
+.path polyline {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5;
+  stroke-dasharray: 2 12;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.8;
+}
+.tall { display: none; }
+
+.map .node {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 92px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* el centro de la bola cae en el punto del camino */
+  transform: translate(-50%, -28px);
+}
+.map .node:disabled { opacity: 1; }
+.ball {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: #1f6fd8;
+  box-shadow: 0 0 16px #57e1ff;
+  font-size: 22px;
+  font-weight: 900;
+  color: #fff;
+}
+.node[data-done] .ball { background: #0f8f68; box-shadow: 0 0 12px #5effc4; }
+.node:disabled .ball { background: #232a4d; border-color: #5b668f; box-shadow: none; font-size: 18px; }
+.map .boss { width: 112px; transform: translate(-50%, -36px); }
+.boss .ball { width: 72px; height: 72px; background: #d8323c; box-shadow: 0 0 20px #ff5a62; font-size: 28px; }
+.nodeStars { display: flex; margin-top: 2px; }
+.nodeStars i { font-style: normal; font-size: 17px; color: #4a547c; text-shadow: 0 1px 2px #000; }
+.nodeStars i[data-on] { color: #ffd23f; }
+.nodeName {
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgba(5, 8, 24, 0.75);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #fff;
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .map { min-height: 640px; max-height: none; }
+  .wide { display: none; }
+  .tall { display: block; }
+  .map .node { left: var(--tx); top: var(--ty); }
+  .total { font-size: 16px; }
+}
+@media (max-height: 500px) {
+  .worldCard { gap: 2px; width: max(180px, 100vh - 260px); }
+  .worldCard .sub { display: none; }
+  .map { min-height: 250px; }
+  .ball { width: 44px; height: 44px; font-size: 18px; }
+  .boss .ball { width: 56px; height: 56px; }
+  .map .node { transform: translate(-50%, -22px); }
+  .map .boss { transform: translate(-50%, -28px); }
+  .nodeName { display: none; }
+}

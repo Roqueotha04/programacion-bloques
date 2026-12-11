@@ -1,0 +1,136 @@
+/* Botones táctiles. Son divs, así no heredan los estilos de `button` de game.css. */
+.controls {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.show {
+  display: block;
+}
+
+@media (pointer: coarse) {
+  .controls {
+    display: block;
+  }
+}
+
+/* la zona es lo que se toca: un poco más grande que los botones dibujados */
+.zone {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  gap: clamp(8px, 2.5vmin, 14px);
+  align-items: flex-end;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.move {
+  left: 0;
+  padding: 24px 12px calc(18px + env(safe-area-inset-bottom, 0px))
+    calc(12px + env(safe-area-inset-left, 0px));
+}
+
+.action {
+  right: 0;
+  padding: 24px calc(14px + env(safe-area-inset-right, 0px))
+    calc(18px + env(safe-area-inset-bottom, 0px)) 12px;
+}
+
+.key {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(62px, 17vmin, 104px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.8);
+  background: rgba(20, 50, 92, 0.42);
+  pointer-events: none;
+}
+
+.key svg {
+  width: 46%;
+  height: 46%;
+  fill: #fff;
+}
+
+.jump {
+  width: clamp(80px, 22vmin, 136px);
+}
+
+.down {
+  width: clamp(56px, 15vmin, 92px);
+}
+
+/* marca del borde de afuera: llevar el pulgar ahí es correr */
+.edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 35%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 18px;
+  background: rgba(255, 194, 26, 0.45);
+}
+.edgeLeft {
+  left: 0;
+  border-radius: 100px 0 0 100px;
+}
+.edgeRight {
+  right: 0;
+  border-radius: 0 100px 100px 0;
+}
+
+.key[data-on] {
+  background: rgba(20, 50, 92, 0.75);
+  transform: scale(0.93);
+}
+
+.key[data-run] {
+  border-color: #ffc21a;
+  box-shadow: 0 0 0 4px #ffc21a;
+}
+
+.key[data-run] .edge {
+  background: #ffc21a;
+}
+
+.always {
+  position: absolute;
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  /* arriba, debajo de «Parar»: abajo a la izquierda taparía al personaje al empezar */
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  padding: 8px 12px;
+  border-radius: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  background: rgba(20, 50, 92, 0.42);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.always[aria-checked="true"] {
+  background: #ffc21a;
+  color: #14325c;
+}
+
+.move .key:first-child svg {
+  transform: translateX(30%);
+}
+
+.move .key:last-child svg {
+  transform: translateX(-30%);
+}
